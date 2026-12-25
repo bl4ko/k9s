@@ -27,5 +27,7 @@ jobs:
           go-version-file: go.mod
       - name: Vet
         run: go vet ./...
+      - name: Test
+        run: go test ./...
       - name: Build
         run: CGO_ENABLED=0 go build -ldflags "-w -s" -tags=netgo -o execs/k9s main.go

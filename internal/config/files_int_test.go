@@ -32,23 +32,17 @@ func Test_initXDGLocs(t *testing.T) {
 	uu := map[string]struct {
 		configDir          string
 		configFile         string
-		benchmarksDir      string
 		contextsDir        string
 		contextHotkeysFile string
 		contextConfig      string
-		dumpsDir           string
-		benchDir           string
 		hkFile             string
 	}{
 		"check-env": {
 			configDir:          filepath.Join(tmp, "k9s-xdg", "config", "k9s"),
 			configFile:         filepath.Join(tmp, "k9s-xdg", "config", "k9s", data.MainConfigFile),
-			benchmarksDir:      filepath.Join(tmp, "k9s-xdg", "state", "k9s", "benchmarks"),
 			contextsDir:        filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters"),
 			contextHotkeysFile: filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "cl-1", "ct-1-1", "hotkeys.yaml"),
 			contextConfig:      filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "cl-1", "ct-1-1", data.MainConfigFile),
-			dumpsDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9s", "screen-dumps", "cl-1", "ct-1-1"),
-			benchDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9s", "benchmarks", "cl-1", "ct-1-1"),
 			hkFile:             filepath.Join(tmp, "k9s-xdg", "config", "k9s", "hotkeys.yaml"),
 		},
 	}
@@ -59,16 +53,9 @@ func Test_initXDGLocs(t *testing.T) {
 			require.NoError(t, initXDGLocs())
 			assert.Equal(t, u.configDir, AppConfigDir)
 			assert.Equal(t, u.configFile, AppConfigFile)
-			assert.Equal(t, u.benchmarksDir, AppBenchmarksDir)
 			assert.Equal(t, u.contextsDir, AppContextsDir)
 			assert.Equal(t, u.contextHotkeysFile, AppContextHotkeysFile("cl-1", "ct-1-1"))
 			assert.Equal(t, u.contextConfig, AppContextConfig("cl-1", "ct-1-1"))
-			dir, err := DumpsDir("cl-1", "ct-1-1")
-			require.NoError(t, err)
-			assert.Equal(t, u.dumpsDir, dir)
-			bdir, err := EnsureBenchmarksDir("cl-1", "ct-1-1")
-			require.NoError(t, err)
-			assert.Equal(t, u.benchDir, bdir)
 			hk, err := EnsureHotkeysCfgFile()
 			require.NoError(t, err)
 			assert.Equal(t, u.hkFile, hk)

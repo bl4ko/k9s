@@ -404,102 +404,6 @@ func TestLabelCmd(t *testing.T) {
 	}
 }
 
-func TestXRayCmd(t *testing.T) {
-	uu := map[string]struct {
-		cmd     string
-		ok      bool
-		res, ns string
-	}{
-		"empty": {},
-
-		"happy": {
-			cmd: "xray po",
-			ok:  true,
-			res: "po",
-		},
-
-		"happy+ns": {
-			cmd: "xray po ns1",
-			ok:  true,
-			res: "po",
-			ns:  "ns1",
-		},
-
-		"toast": {
-			cmd: "xrayzor po",
-		},
-
-		"toast-1": {
-			cmd: "xray",
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			p := cmd.NewInterpreter(u.cmd)
-			res, ns, ok := p.XrayArgs()
-			assert.Equal(t, u.ok, ok)
-			if u.ok {
-				assert.Equal(t, u.res, res)
-				assert.Equal(t, u.ns, ns)
-			}
-		})
-	}
-}
-
-func TestDirCmd(t *testing.T) {
-	uu := map[string]struct {
-		cmd string
-		ok  bool
-		dir string
-	}{
-		"empty": {},
-
-		"happy": {
-			cmd: "dir dir1",
-			ok:  true,
-			dir: "dir1",
-		},
-
-		"extra-ns": {
-			cmd: "dir dir1 ns1",
-			ok:  true,
-			dir: "dir1",
-		},
-
-		"toast": {
-			cmd: "dirdel dir1",
-		},
-
-		"toast-nodir": {
-			cmd: "dir",
-		},
-
-		"caps": {
-			cmd: "dir DirName",
-			ok:  true,
-			dir: "DirName",
-		},
-
-		"abs": {
-			cmd: "dir /tmp",
-			ok:  true,
-			dir: "/tmp",
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			p := cmd.NewInterpreter(u.cmd)
-			dir, ok := p.DirArg()
-			assert.Equal(t, u.ok, ok)
-			assert.Equal(t, u.dir, dir)
-		})
-	}
-}
-
 func TestRBACCmd(t *testing.T) {
 	uu := map[string]struct {
 		cmd      string
@@ -687,34 +591,6 @@ func TestAliasCmd(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			p := cmd.NewInterpreter(u.cmd)
 			assert.Equal(t, u.ok, p.IsAliasCmd())
-		})
-	}
-}
-
-func TestCowCmd(t *testing.T) {
-	uu := map[string]struct {
-		cmd string
-		ok  bool
-	}{
-		"empty": {},
-		"plain": {
-			cmd: "cow",
-			ok:  true,
-		},
-		"msg": {
-			cmd: "cow bumblebeetuna",
-			ok:  true,
-		},
-		"toast": {
-			cmd: "cowdy",
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			p := cmd.NewInterpreter(u.cmd)
-			assert.Equal(t, u.ok, p.IsCowCmd())
 		})
 	}
 }

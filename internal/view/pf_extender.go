@@ -106,10 +106,6 @@ func (p *PortForwardExtender) fetchPodName(path string) (string, error) {
 }
 
 func (p *PortForwardExtender) portForwardContext(ctx context.Context) context.Context {
-	if bc := p.App().BenchFile; bc != "" {
-		ctx = context.WithValue(ctx, internal.KeyBenchCfg, p.App().BenchFile)
-	}
-
 	return context.WithValue(ctx, internal.KeyPath, p.GetTable().GetSelectedItem())
 }
 

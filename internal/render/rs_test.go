@@ -18,7 +18,7 @@ func TestReplicaSetRender(t *testing.T) {
 
 	require.NoError(t, c.Render(load(t, "rs"), "", &r))
 	assert.Equal(t, "icx/icx-db-7d4b578979", r.ID)
-	assert.Equal(t, model1.Fields{"icx", "icx-db-7d4b578979", "n/a", "1", "1", "1"}, r.Fields[:6])
+	assert.Equal(t, model1.Fields{"icx", "icx-db-7d4b578979", "1", "1", "1"}, r.Fields[:5])
 }
 
 func TestReplicaSetRenderValid(t *testing.T) {
@@ -44,7 +44,7 @@ func TestReplicaSetRenderValid(t *testing.T) {
 			c := render.ReplicaSet{}
 			r := model1.NewRow(11)
 			require.NoError(t, c.Render(o, "", &r))
-			assert.Equal(t, u.valid, r.Fields[9])
+			assert.Equal(t, u.valid, r.Fields[8])
 		})
 	}
 }

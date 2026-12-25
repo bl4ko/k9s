@@ -25,7 +25,6 @@ import (
 	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/bl4ko/k9s/internal/ui/dialog"
 	"github.com/bl4ko/k9s/internal/view/cmd"
-	"github.com/bl4ko/k9s/internal/vul"
 	"github.com/bl4ko/k9s/internal/watch"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
@@ -35,7 +34,6 @@ import (
 var ExitStatus = ""
 
 const (
-	splashDelay      = 1 * time.Second
 	clusterRefresh   = 15 * time.Second
 	clusterInfoWidth = 50
 	clusterInfoPad   = 15
@@ -134,33 +132,14 @@ func (a *App) Init(version string, _ int) error {
 
 	a.layout(ctx)
 	a.initSignals()
-
-	if a.Config.K9s.ImageScans.Enable {
-		a.initImgScanner(version)
-	}
 	a.ReloadStyles()
 
 	return nil
 }
 
-func (*App) stopImgScanner() {
-	if vul.ImgScanner != nil {
-		vul.ImgScanner.Stop()
-	}
-}
-
 func (a *App) clearHistory() {
 	a.cmdHistory.Clear()
 	a.filterHistory.Clear()
-}
-
-func (a *App) initImgScanner(version string) {
-	defer func(t time.Time) {
-		slog.Debug("Scanner init time", slogs.Elapsed, time.Since(t))
-	}(time.Now())
-
-	vul.ImgScanner = vul.NewImageScanner(a.Config.K9s.ImageScans, slog.Default())
-	go vul.ImgScanner.Init("k9s", version)
 }
 
 func (a *App) layout(ctx context.Context) {
@@ -175,11 +154,8 @@ func (a *App) layout(ctx context.Context) {
 	}
 	main.AddItem(flash, 1, 1, false)
 
-	a.Main.AddPage("main", main, true, false)
+	a.Main.AddPage("main", main, true, true)
 	a.toggleHeader(!a.Config.K9s.IsHeadless(), !a.Config.K9s.IsLogoless())
-	if !a.Config.K9s.IsSplashless() {
-		a.Main.AddPage("splash", ui.NewSplash(a.Styles, a.version), true, true)
-	}
 }
 
 func (*App) initSignals() {
@@ -540,7 +516,6 @@ func (a *App) BailOut(exitCode int) {
 		slog.Error("Unable to nuke k9s shell pod", slogs.Error, err)
 	}
 
-	a.stopImgScanner()
 	a.factory.Terminate()
 	a.App.BailOut(exitCode)
 }
@@ -548,19 +523,6 @@ func (a *App) BailOut(exitCode int) {
 // Run starts the application loop.
 func (a *App) Run() error {
 	a.Resume()
-
-	go func() {
-		if !a.Config.K9s.IsSplashless() {
-			<-time.After(splashDelay)
-		}
-		a.QueueUpdateDraw(func() {
-			a.Main.SwitchToPage("main")
-			// if command bar is already active, focus it
-			if a.CmdBuff().IsActive() {
-				a.SetFocus(a.Prompt())
-			}
-		})
-	}()
 
 	if err := a.command.defaultCmd(true); err != nil {
 		return err
@@ -582,11 +544,6 @@ func (a *App) Status(l model.FlashLevel, msg string) {
 			a.setIndicator(l, msg)
 		}
 	})
-}
-
-// IsBenchmarking check if benchmarks are active.
-func (a *App) IsBenchmarking() bool {
-	return a.Logo().IsBenchmarking()
 }
 
 // ClearStatus reset logo back to normal.
@@ -668,30 +625,6 @@ func (a *App) gotoCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 
 	return evt
-}
-
-func (a *App) cowCmd(msg string) {
-	d := a.Styles.Dialog()
-	dialog.ShowError(&d, a.Content.Pages, msg)
-}
-
-func (a *App) dirCmd(path string, pushCmd bool) error {
-	slog.Debug("Exec Dir command", slogs.Path, path)
-	_, err := os.Stat(path)
-	if err != nil {
-		return err
-	}
-	if path == "." {
-		dir, err := os.Getwd()
-		if err == nil {
-			path = dir
-		}
-	}
-	if pushCmd {
-		a.cmdHistory.Push("dir " + path)
-	}
-
-	return a.inject(NewDir(path), true)
 }
 
 func (a *App) quitCmd(evt *tcell.EventKey) *tcell.EventKey {

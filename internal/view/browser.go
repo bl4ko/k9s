@@ -692,19 +692,11 @@ func (b *Browser) refreshActions() {
 	b.Actions().Merge(aa)
 
 	if !b.actionsLoaded.Load() {
-		// pluginActions no-ops without a live connection: don't cache until one actually loads.
-		connOK := b.app.Conn() != nil && b.app.Conn().ConnectionOK()
-		if err := pluginActions(b, b.Actions()); err != nil {
-			slog.Warn("Plugins load failed", slogs.Error, err)
-			b.app.Logo().Warn("Plugins load failed!")
-		}
 		if err := hotKeyActions(b, b.Actions()); err != nil {
 			slog.Warn("Hotkeys load failed", slogs.Error, err)
 			b.app.Logo().Warn("HotKeys load failed!")
 		}
-		if connOK {
-			b.actionsLoaded.Store(true)
-		}
+		b.actionsLoaded.Store(true)
 	}
 	b.app.Menu().HydrateMenu(b.Hints())
 }

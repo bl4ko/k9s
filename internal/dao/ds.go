@@ -12,7 +12,6 @@ import (
 
 	"github.com/bl4ko/k9s/internal"
 	"github.com/bl4ko/k9s/internal/client"
-	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/watch"
 	appsv1 "k8s.io/api/apps/v1"
@@ -31,22 +30,11 @@ var (
 	_ Restartable     = (*DaemonSet)(nil)
 	_ Controller      = (*DaemonSet)(nil)
 	_ ContainsPodSpec = (*DaemonSet)(nil)
-	_ ImageLister     = (*DaemonSet)(nil)
 )
 
 // DaemonSet represents a K8s daemonset.
 type DaemonSet struct {
 	Resource
-}
-
-// ListImages lists container images.
-func (d *DaemonSet) ListImages(_ context.Context, fqn string) ([]string, error) {
-	ds, err := d.GetInstance(fqn)
-	if err != nil {
-		return nil, err
-	}
-
-	return render.ExtractImages(&ds.Spec.Template.Spec), nil
 }
 
 // Restart a DaemonSet rollout.

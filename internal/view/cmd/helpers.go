@@ -57,15 +57,8 @@ func SuggestSubCommand(command string, namespaces client.NamespaceNames, context
 	p := NewInterpreter(command)
 	var suggests []string
 	switch {
-	case p.IsCowCmd(), p.IsHelpCmd(), p.IsAliasCmd(), p.IsBailCmd(), p.IsDirCmd():
+	case p.IsHelpCmd(), p.IsAliasCmd(), p.IsBailCmd():
 		return nil
-
-	case p.IsXrayCmd():
-		_, ns, ok := p.XrayArgs()
-		if !ok || ns == "" {
-			return nil
-		}
-		suggests = completeNS(ns, namespaces)
 
 	case p.IsContextCmd():
 		n, ok := p.ContextArg()

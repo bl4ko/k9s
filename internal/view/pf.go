@@ -6,29 +6,19 @@ package view
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"regexp"
-	"time"
 
-	"github.com/bl4ko/k9s/internal"
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/dao"
-	"github.com/bl4ko/k9s/internal/model"
-	"github.com/bl4ko/k9s/internal/perf"
-	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/bl4ko/k9s/internal/ui/dialog"
 	"github.com/derailed/tcell/v2"
 )
 
-// PortForward presents active portforward viewer.
 type PortForward struct {
 	ResourceViewer
-
-	bench *perf.Benchmark
 }
 
-// NewPortForward returns a new viewer.
 func NewPortForward(gvr *client.GVR) ResourceViewer {
 	p := PortForward{
 		ResourceViewer: NewBrowser(gvr),
@@ -36,117 +26,18 @@ func NewPortForward(gvr *client.GVR) ResourceViewer {
 	p.GetTable().SetBorderFocusColor(tcell.ColorDodgerBlue)
 	p.GetTable().SetSelectedStyle(tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorDodgerBlue).Attributes(tcell.AttrNone))
 	p.GetTable().SetSortCol(ageCol, true)
-	p.SetContextFn(p.portForwardContext)
 	p.AddBindKeysFn(p.bindKeys)
 
 	return &p
 }
 
-func (p *PortForward) portForwardContext(ctx context.Context) context.Context {
-	if bc := p.App().BenchFile; bc != "" {
-		return context.WithValue(ctx, internal.KeyBenchCfg, p.App().BenchFile)
-	}
-
-	return ctx
-}
-
 func (p *PortForward) bindKeys(aa *ui.KeyActions) {
 	aa.Delete(ui.KeyShiftS)
 	aa.Bulk(ui.KeyMap{
-		tcell.KeyEnter: ui.NewKeyAction("View Benchmarks", p.showBenchCmd, true),
-		ui.KeyB:        ui.NewKeyAction("Benchmark Run/Stop", p.toggleBenchCmd, true),
 		tcell.KeyCtrlD: ui.NewKeyAction("Delete", p.deleteCmd, true),
 		ui.KeyShiftP:   ui.NewKeyAction("Sort Ports", p.GetTable().SortColCmd("PORTS", true), false),
 		ui.KeyShiftU:   ui.NewKeyAction("Sort URL", p.GetTable().SortColCmd("URL", true), false),
 	})
-}
-
-func (p *PortForward) showBenchCmd(*tcell.EventKey) *tcell.EventKey {
-	b := NewBenchmark(client.BeGVR)
-	b.SetContextFn(p.getContext)
-	if err := p.App().inject(b, false); err != nil {
-		p.App().Flash().Err(err)
-	}
-
-	return nil
-}
-
-func (p *PortForward) getContext(ctx context.Context) context.Context {
-	ctx = context.WithValue(ctx, internal.KeyDir, benchDir(p.App().Config))
-	path := p.GetTable().GetSelectedItem()
-	if path == "" {
-		return ctx
-	}
-
-	return context.WithValue(ctx, internal.KeyPath, path)
-}
-
-func (p *PortForward) toggleBenchCmd(*tcell.EventKey) *tcell.EventKey {
-	if p.bench != nil {
-		p.App().Status(model.FlashErr, "Benchmark Canceled!")
-		p.bench.Cancel()
-		p.App().ClearStatus(true)
-		return nil
-	}
-
-	path := p.GetTable().GetSelectedItem()
-	if path == "" {
-		return nil
-	}
-	cfg := dao.BenchConfigFor(p.App().BenchFile, path)
-	cfg.Name = path
-
-	r, _ := p.GetTable().GetSelection()
-	slog.Debug("Port forward namespace", slogs.Namespace, p.GetTable().GetModel().GetNamespace())
-	col := 3
-	if client.IsAllNamespaces(p.GetTable().GetModel().GetNamespace()) {
-		col = 4
-	}
-	base := ui.TrimCell(p.GetTable().SelectTable, r, col)
-	var err error
-	p.bench, err = perf.NewBenchmark(base, p.App().version, &cfg)
-	if err != nil {
-		p.App().Flash().Errf("Bench failed %v", err)
-		p.App().ClearStatus(false)
-		return nil
-	}
-
-	p.App().Status(model.FlashWarn, "Benchmark in progress...")
-	go func() {
-		if err := p.runBenchmark(); err != nil {
-			slog.Error("Benchmark run failed", slogs.Error, err)
-		}
-	}()
-
-	return nil
-}
-
-func (p *PortForward) runBenchmark() error {
-	slog.Debug("Bench starting...")
-
-	ct, err := p.App().Config.K9s.ActiveContext()
-	if err != nil {
-		return err
-	}
-	name := p.App().Config.K9s.ActiveContextName()
-	p.bench.Run(ct.ClusterName, name, func() {
-		slog.Debug("Benchmark Completed!", slogs.Name, name)
-		p.App().QueueUpdate(func() {
-			if p.bench.Canceled() {
-				p.App().Status(model.FlashInfo, "Benchmark canceled")
-			} else {
-				p.App().Status(model.FlashInfo, "Benchmark Completed!")
-				p.bench.Cancel()
-			}
-			p.bench = nil
-			go func() {
-				<-time.After(2 * time.Second)
-				p.App().QueueUpdate(func() { p.App().ClearStatus(true) })
-			}()
-		})
-	})
-
-	return nil
 }
 
 func (p *PortForward) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {

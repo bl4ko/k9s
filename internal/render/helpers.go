@@ -4,7 +4,6 @@
 package render
 
 import (
-	"context"
 	"log/slog"
 	"sort"
 	"strconv"
@@ -14,37 +13,13 @@ import (
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/bl4ko/k9s/internal/slogs"
-	"github.com/bl4ko/k9s/internal/vul"
 	"github.com/derailed/tview"
 	"github.com/mattn/go-runewidth"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
-	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/duration"
 )
-
-// ExtractImages returns a collection of container images.
-// !!BOZO!! If this has any legs?? enable scans on other container types.
-func ExtractImages(spec *v1.PodSpec) []string {
-	ii := make([]string, 0, len(spec.Containers))
-	for i := range spec.Containers {
-		ii = append(ii, spec.Containers[i].Image)
-	}
-
-	return ii
-}
-
-func computeVulScore(ns string, lbls map[string]string, spec *v1.PodSpec) string {
-	if vul.ImgScanner == nil || !vul.ImgScanner.IsInitialized() || vul.ImgScanner.ShouldExcludes(ns, lbls) {
-		return NAValue
-	}
-	ii := ExtractImages(spec)
-	vul.ImgScanner.Enqueue(context.Background(), ii...)
-	sc := vul.ImgScanner.Score(ii...)
-
-	return sc
-}
 
 func runesToNum(rr []rune) int64 {
 	var r int64

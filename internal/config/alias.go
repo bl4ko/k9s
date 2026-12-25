@@ -186,15 +186,10 @@ func (a *Aliases) loadDefaultAliases() {
 	a.declare(client.QGVR, "q", "q!", "qa", "Q")
 	a.declare(client.AliGVR, "alias", "a")
 	a.declare(client.HmGVR, "charts", "chart", "hm")
-	a.declare(client.DirGVR, "dir", "d")
 	a.declare(client.CtGVR, "context", "ctx")
 	a.declare(client.UsrGVR, "user", "usr")
 	a.declare(client.GrpGVR, "group", "grp")
 	a.declare(client.PfGVR, "portforward", "pf")
-	a.declare(client.BeGVR, "benchmark", "bench")
-	a.declare(client.SdGVR, "screendump", "sd")
-	a.declare(client.PuGVR, "pulse", "pu", "hz")
-	a.declare(client.XGVR, "xray", "x")
 	a.declare(client.WkGVR, "workload", "wk")
 }
 

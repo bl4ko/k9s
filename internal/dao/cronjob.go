@@ -10,7 +10,6 @@ import (
 	"log/slog"
 
 	"github.com/bl4ko/k9s/internal/client"
-	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/slogs"
 	batchv1 "k8s.io/api/batch/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -25,22 +24,11 @@ const maxJobNameSize = 42
 var (
 	_ Accessor    = (*CronJob)(nil)
 	_ Runnable    = (*CronJob)(nil)
-	_ ImageLister = (*CronJob)(nil)
 )
 
 // CronJob represents a cronjob K8s resource.
 type CronJob struct {
 	Generic
-}
-
-// ListImages lists container images.
-func (c *CronJob) ListImages(_ context.Context, fqn string) ([]string, error) {
-	cj, err := c.GetInstance(fqn)
-	if err != nil {
-		return nil, err
-	}
-
-	return render.ExtractImages(&cj.Spec.JobTemplate.Spec.Template.Spec), nil
 }
 
 // Run a CronJob.

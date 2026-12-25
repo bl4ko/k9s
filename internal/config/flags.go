@@ -26,9 +26,7 @@ type Flags struct {
 	ReadOnly      *bool
 	Write         *bool
 	Crumbsless    *bool
-	Splashless    *bool
 	Invert        *bool
-	ScreenDumpDir *string
 }
 
 // NewFlags returns new configuration flags.
@@ -44,9 +42,7 @@ func NewFlags() *Flags {
 		ReadOnly:      boolPtr(false),
 		Write:         boolPtr(false),
 		Crumbsless:    boolPtr(false),
-		Splashless:    boolPtr(false),
 		Invert:        boolPtr(false),
-		ScreenDumpDir: strPtr(AppDumpsDir),
 	}
 }
 

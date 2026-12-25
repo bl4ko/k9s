@@ -5,15 +5,10 @@ package view_test
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"testing"
 
 	"github.com/bl4ko/k9s/internal/client"
-	"github.com/bl4ko/k9s/internal/config"
-	"github.com/bl4ko/k9s/internal/config/mock"
 	"github.com/bl4ko/k9s/internal/dao"
 	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/bl4ko/k9s/internal/view"
@@ -97,33 +92,6 @@ func TestLogAnsi(t *testing.T) {
 	assert.Equal(t, s+"\n", v.GetText(false))
 }
 
-func TestLogViewSave(t *testing.T) {
-	opts := dao.LogOptions{
-		Path:      "fred/p1",
-		Container: "blee",
-	}
-	v := view.NewLog(client.PodGVR, &opts)
-	require.NoError(t, v.Init(makeContext(t)))
-
-	app := makeApp(t)
-	ii := dao.NewLogItems()
-	ii.Add(dao.NewLogItemFromString("blee"), dao.NewLogItemFromString("bozo"))
-	ll := make([][]byte, ii.Len())
-	ii.Lines(0, false, ll)
-	v.Flush(ll)
-
-	dd := "/tmp/test-dumps/na"
-	require.NoError(t, ensureDumpDir(dd))
-	app.Config.K9s.ScreenDumpDir = "/tmp/test-dumps"
-	dir := app.Config.K9s.ContextScreenDumpDir()
-	c1, err := os.ReadDir(dir)
-	require.NoError(t, err, "Dir: %q", dir)
-	v.SaveCmd(nil)
-	c2, err := os.ReadDir(dir)
-	require.NoError(t, err, "Dir: %q", dir)
-	assert.Len(t, c2, len(c1)+1)
-}
-
 func TestAllContainerKeyBinding(t *testing.T) {
 	uu := map[string]struct {
 		opts *dao.LogOptions
@@ -146,22 +114,4 @@ func TestAllContainerKeyBinding(t *testing.T) {
 			assert.Equal(t, u.e, got)
 		})
 	}
-}
-
-// ----------------------------------------------------------------------------
-// Helpers...
-
-func makeApp(t *testing.T) *view.App {
-	return view.NewApp(mock.NewMockConfig(t))
-}
-
-func ensureDumpDir(n string) error {
-	config.AppDumpsDir = n
-	if _, err := os.Stat(n); errors.Is(err, fs.ErrNotExist) {
-		return os.MkdirAll(n, 0700)
-	}
-	if err := os.RemoveAll(n); err != nil {
-		return err
-	}
-	return os.MkdirAll(n, 0700)
 }

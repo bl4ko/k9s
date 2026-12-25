@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -17,7 +15,6 @@ import (
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/color"
 	"github.com/bl4ko/k9s/internal/config"
-	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/dao"
 	"github.com/bl4ko/k9s/internal/model"
 	"github.com/bl4ko/k9s/internal/slogs"
@@ -264,7 +261,6 @@ func (l *Log) bindKeys() {
 		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", l.toggleFullScreenCmd, true),
 		ui.KeyT:         ui.NewKeyAction("Toggle Timestamp", l.toggleTimestampCmd, true),
 		ui.KeyW:         ui.NewKeyAction("Toggle Wrap", l.toggleTextWrapCmd, true),
-		tcell.KeyCtrlS:  ui.NewKeyAction("Save", l.SaveCmd, true),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(l.app.Flash(), l.logs.TextView), true),
 	})
 	if l.model.HasDefaultContainer() {
@@ -416,53 +412,6 @@ func (l *Log) filterCmd(evt *tcell.EventKey) *tcell.EventKey {
 	l.updateTitle()
 
 	return nil
-}
-
-// SaveCmd dumps the logs to file.
-func (l *Log) SaveCmd(*tcell.EventKey) *tcell.EventKey {
-	path, err := saveData(l.app.Config.K9s.ContextScreenDumpDir(), l.model.GetPath(), l.logs.GetText(true))
-	if err != nil {
-		l.app.Flash().Err(err)
-		return nil
-	}
-	l.app.Flash().Infof("Log %s saved successfully!", path)
-
-	return nil
-}
-
-func ensureDir(dir string) error {
-	return os.MkdirAll(dir, 0744)
-}
-
-func saveData(dir, fqn, logs string) (string, error) {
-	if err := ensureDir(dir); err != nil {
-		return "", err
-	}
-
-	f := fmt.Sprintf("%s-%d.log", fqn, time.Now().UnixNano())
-	path := filepath.Join(dir, data.SanitizeFileName(f))
-	mod := os.O_CREATE | os.O_WRONLY
-	file, err := os.OpenFile(path, mod, 0600)
-	if err != nil {
-		slog.Error("Unable to save log file",
-			slogs.Path, path,
-			slogs.Error, err,
-		)
-		return "", nil
-	}
-	defer func() {
-		if err := file.Close(); err != nil {
-			slog.Error("Closing Log file failed",
-				slogs.Path, path,
-				slogs.Error, err,
-			)
-		}
-	}()
-	if _, err := file.WriteString(logs); err != nil {
-		return "", err
-	}
-
-	return path, nil
 }
 
 func (l *Log) clearCmd(*tcell.EventKey) *tcell.EventKey {

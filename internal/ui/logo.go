@@ -21,6 +21,15 @@ const (
 	LogoArtHeight = 6
 )
 
+var LogoSmall = []string{
+	` ____  __ ________       `,
+	`|    |/  /   __   \______`,
+	`|       /\____    /  ___/`,
+	`|    \   \  /    /\___  \`,
+	`|____|\__ \/____//____  /`,
+	`         \/           \/ `,
+}
+
 // Logo represents a K9s logo.
 type Logo struct {
 	*tview.Flex
@@ -92,14 +101,6 @@ func (l *Logo) applyStyles() {
 	l.status.SetBackgroundColor(l.styles.BgColor())
 	l.logo.SetBackgroundColor(l.styles.BgColor())
 	l.refreshLogo(l.styles.Body().LogoColor)
-}
-
-// IsBenchmarking checks if benchmarking is active or not.
-func (l *Logo) IsBenchmarking() bool {
-	l.mx.Lock()
-	defer l.mx.Unlock()
-	txt := l.Status().GetText(true)
-	return strings.Contains(txt, "Bench")
 }
 
 // Reset clears out the logo view and resets colors.

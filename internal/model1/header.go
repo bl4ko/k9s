@@ -24,7 +24,6 @@ type Attrs struct {
 	MXC, MXM  bool
 	Time      bool
 	Capacity  bool
-	VS        bool
 	Hide      bool
 }
 
@@ -33,7 +32,6 @@ func (a Attrs) Merge(b Attrs) Attrs {
 	a.MXC = b.MXC
 	a.MXM = b.MXM
 	a.Decorator = b.Decorator
-	a.VS = b.VS
 
 	if a.Align == 0 {
 		a.Align = b.Align

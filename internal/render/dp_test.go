@@ -18,7 +18,7 @@ func TestDpRender(t *testing.T) {
 
 	require.NoError(t, c.Render(load(t, "dp"), "", &r))
 	assert.Equal(t, "icx/icx-db", r.ID)
-	assert.Equal(t, model1.Fields{"icx", "icx-db", "n/a", "1/1", "1", "1"}, r.Fields[:6])
+	assert.Equal(t, model1.Fields{"icx", "icx-db", "1/1", "1", "1"}, r.Fields[:5])
 }
 
 func BenchmarkDpRender(b *testing.B) {
@@ -58,7 +58,7 @@ func TestDpRenderFlagsMissingReplicas(t *testing.T) {
 			c := render.Deployment{}
 			r := model1.NewRow(9)
 			require.NoError(t, c.Render(o, "", &r))
-			assert.Equal(t, u.valid, r.Fields[7])
+			assert.Equal(t, u.valid, r.Fields[6])
 		})
 	}
 }

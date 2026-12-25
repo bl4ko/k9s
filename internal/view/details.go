@@ -139,7 +139,6 @@ func (d *Details) bindKeys() {
 		tcell.KeyEnter:  ui.NewSharedKeyAction("Filter", d.filterCmd, false),
 		tcell.KeyEscape: ui.NewKeyAction("Back", d.resetCmd, false),
 		ui.KeyQ:         ui.NewKeyAction("Back", d.resetCmd, false),
-		tcell.KeyCtrlS:  ui.NewKeyAction("Save", d.saveCmd, false),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(d.app.Flash(), d.text), true),
 		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", d.toggleFullScreenCmd, true),
 		ui.KeyN:         ui.NewKeyAction("Next Match", d.nextCmd, true),
@@ -302,16 +301,6 @@ func (d *Details) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
 	d.cmdBuff.SetActive(false)
 	d.cmdBuff.Reset()
 	d.updateTitle()
-
-	return nil
-}
-
-func (d *Details) saveCmd(*tcell.EventKey) *tcell.EventKey {
-	if path, err := saveYAML(d.app.Config.K9s.ContextScreenDumpDir(), d.title, d.text.GetText(true)); err != nil {
-		d.app.Flash().Err(err)
-	} else {
-		d.app.Flash().Infof("Log %s saved successfully!", path)
-	}
 
 	return nil
 }

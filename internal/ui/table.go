@@ -16,7 +16,6 @@ import (
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/slogs"
-	"github.com/bl4ko/k9s/internal/vul"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"k8s.io/apimachinery/pkg/util/sets"
@@ -465,8 +464,7 @@ func (t *Table) doUpdate(data *model1.TableData) *model1.TableData {
 func (t *Table) shouldExcludeColumn(h model1.HeaderColumn) bool {
 	return (h.Hide || (!t.wide && h.Wide)) ||
 		(h.Name == "NAMESPACE" && !t.GetModel().ClusterWide()) ||
-		(h.MX && !t.hasMetrics) ||
-		(h.VS && vul.ImgScanner == nil)
+		(h.MX && !t.hasMetrics)
 }
 
 func (t *Table) UpdateUI(cdata, data *model1.TableData) {

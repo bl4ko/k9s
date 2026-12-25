@@ -16,12 +16,6 @@ import (
 func TestPortForwardRender(t *testing.T) {
 	o := render.ForwardRes{
 		Forwarder: fwd{},
-		Config: render.BenchCfg{
-			C:    1,
-			N:    1,
-			Host: "0.0.0.0",
-			Path: "/",
-		},
 	}
 
 	var p render.PortForward
@@ -34,10 +28,8 @@ func TestPortForwardRender(t *testing.T) {
 		"co",
 		"p1:p2",
 		"http://0.0.0.0:p1/",
-		"1",
-		"1",
 		"",
-	}, r.Fields[:8])
+	}, r.Fields[:6])
 }
 
 // Helpers...
@@ -69,5 +61,5 @@ func (fwd) Age() time.Time {
 }
 
 func (fwd) Address() string {
-	return ""
+	return "0.0.0.0"
 }

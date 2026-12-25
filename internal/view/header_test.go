@@ -19,7 +19,6 @@ import (
 func newHeaderTestApp(t *testing.T) (*App, *tview.Flex, tcell.SimulationScreen) {
 	t.Helper()
 	a := NewApp(mock.NewMockConfig(t))
-	a.Config.K9s.UI.Splashless = true
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)

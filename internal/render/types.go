@@ -70,6 +70,5 @@ const (
 	colImages     = "IMAGES"
 	colDesired    = "DESIRED"
 	colCurrent    = "CURRENT"
-	colVS         = "VS"
 	colVersion    = "VERSION"
 )

@@ -8,11 +8,9 @@ import (
 	"github.com/bl4ko/k9s/internal/dao"
 	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/render/helm"
-	"github.com/bl4ko/k9s/internal/xray"
 )
 
 // Registry tracks resources metadata.
-// BOZO!! Break up deps and merge into single registrar.
 var Registry = map[*client.GVR]ResourceMeta{
 	// Custom...
 	client.WkGVR: {
@@ -23,13 +21,6 @@ var Registry = map[*client.GVR]ResourceMeta{
 		DAO:      new(dao.Reference),
 		Renderer: new(render.Reference),
 	},
-	client.DirGVR: {
-		DAO:      new(dao.Dir),
-		Renderer: new(render.Dir),
-	},
-	client.PuGVR: {
-		DAO: new(dao.Pulse),
-	},
 	client.HmGVR: {
 		DAO:      new(dao.HelmChart),
 		Renderer: new(helm.Chart),
@@ -39,21 +30,12 @@ var Registry = map[*client.GVR]ResourceMeta{
 		Renderer: new(helm.History),
 	},
 	client.CoGVR: {
-		DAO:          new(dao.Container),
-		Renderer:     new(render.Container),
-		TreeRenderer: new(xray.Container),
-	},
-	client.ScnGVR: {
-		DAO:      new(dao.ImageScan),
-		Renderer: new(render.ImageScan),
+		DAO:      new(dao.Container),
+		Renderer: new(render.Container),
 	},
 	client.CtGVR: {
 		DAO:      new(dao.Context),
 		Renderer: new(render.Context),
-	},
-	client.SdGVR: {
-		DAO:      new(dao.ScreenDump),
-		Renderer: new(render.ScreenDump),
 	},
 	client.RbacGVR: {
 		DAO:      new(dao.Rbac),
@@ -75,10 +57,6 @@ var Registry = map[*client.GVR]ResourceMeta{
 		DAO:      new(dao.PortForward),
 		Renderer: new(render.PortForward),
 	},
-	client.BeGVR: {
-		DAO:      new(dao.Benchmark),
-		Renderer: new(render.Benchmark),
-	},
 	client.AliGVR: {
 		DAO:      new(dao.Alias),
 		Renderer: new(render.Alias),
@@ -94,9 +72,8 @@ var Registry = map[*client.GVR]ResourceMeta{
 		Renderer: new(render.Endpoints),
 	},
 	client.PodGVR: {
-		DAO:          new(dao.Pod),
-		Renderer:     render.NewPod(),
-		TreeRenderer: new(xray.Pod),
+		DAO:      new(dao.Pod),
+		Renderer: render.NewPod(),
 	},
 	client.NsGVR: {
 		DAO:      new(dao.Namespace),
@@ -115,9 +92,8 @@ var Registry = map[*client.GVR]ResourceMeta{
 		Renderer: new(render.Node),
 	},
 	client.SvcGVR: {
-		DAO:          new(dao.Service),
-		Renderer:     new(render.Service),
-		TreeRenderer: new(xray.Service),
+		DAO:      new(dao.Service),
+		Renderer: new(render.Service),
 	},
 	client.SaGVR: {
 		Renderer: new(render.ServiceAccount),
@@ -135,23 +111,19 @@ var Registry = map[*client.GVR]ResourceMeta{
 
 	// Apps...
 	client.DpGVR: {
-		DAO:          new(dao.Deployment),
-		Renderer:     new(render.Deployment),
-		TreeRenderer: new(xray.Deployment),
+		DAO:      new(dao.Deployment),
+		Renderer: new(render.Deployment),
 	},
 	client.RsGVR: {
-		Renderer:     new(render.ReplicaSet),
-		TreeRenderer: new(xray.ReplicaSet),
+		Renderer: new(render.ReplicaSet),
 	},
 	client.StsGVR: {
-		DAO:          new(dao.StatefulSet),
-		Renderer:     new(render.StatefulSet),
-		TreeRenderer: new(xray.StatefulSet),
+		DAO:      new(dao.StatefulSet),
+		Renderer: new(render.StatefulSet),
 	},
 	client.DsGVR: {
-		DAO:          new(dao.DaemonSet),
-		Renderer:     new(render.DaemonSet),
-		TreeRenderer: new(xray.DaemonSet),
+		DAO:      new(dao.DaemonSet),
+		Renderer: new(render.DaemonSet),
 	},
 
 	// Extensions...

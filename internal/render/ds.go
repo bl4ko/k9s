@@ -18,7 +18,6 @@ import (
 var defaultDSHeader = model1.Header{
 	model1.HeaderColumn{Name: colNamespace},
 	model1.HeaderColumn{Name: colName},
-	model1.HeaderColumn{Name: colVS, Attrs: model1.Attrs{VS: true}},
 	model1.HeaderColumn{Name: colDesired, Attrs: model1.Attrs{Align: tview.AlignRight}},
 	model1.HeaderColumn{Name: colCurrent, Attrs: model1.Attrs{Align: tview.AlignRight}},
 	model1.HeaderColumn{Name: colReady, Attrs: model1.Attrs{Align: tview.AlignRight}},
@@ -69,7 +68,6 @@ func (d DaemonSet) defaultRow(raw *unstructured.Unstructured, r *model1.Row) err
 	r.Fields = model1.Fields{
 		ds.Namespace,
 		ds.Name,
-		computeVulScore(ds.Namespace, ds.Labels, &ds.Spec.Template.Spec),
 		strconv.Itoa(int(ds.Status.DesiredNumberScheduled)),
 		strconv.Itoa(int(ds.Status.CurrentNumberScheduled)),
 		strconv.Itoa(int(ds.Status.NumberReady)),

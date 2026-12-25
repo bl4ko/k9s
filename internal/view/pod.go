@@ -52,10 +52,8 @@ func NewPod(gvr *client.GVR) ResourceViewer {
 	var p Pod
 	p.ResourceViewer = NewPortForwardExtender(
 		NewOwnerExtender(
-			NewVulnerabilityExtender(
-				NewImageExtender(
-					NewLogsExtender(NewBrowser(gvr), p.logOptions),
-				),
+			NewImageExtender(
+				NewLogsExtender(NewBrowser(gvr), p.logOptions),
 			),
 		),
 	)
@@ -325,7 +323,8 @@ func (p *Pod) transferCmd(*tcell.EventKey) *tcell.EventKey {
 
 		fqn := path + ":" + args.CO
 		if err := runK(p.App(), &cliOpts); err != nil {
-			p.App().cowCmd(err.Error())
+			d := p.App().Styles.Dialog()
+			dialog.ShowError(&d, p.App().Content.Pages, err.Error())
 		} else {
 			p.App().Flash().Infof("%s successful on %s!", op, fqn)
 		}

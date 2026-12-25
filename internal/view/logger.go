@@ -72,7 +72,6 @@ func (l *Logger) bindKeys() {
 	l.actions.Bulk(ui.KeyMap{
 		tcell.KeyEscape: ui.NewKeyAction("Back", l.resetCmd, false),
 		ui.KeyQ:         ui.NewKeyAction("Back", l.resetCmd, false),
-		tcell.KeyCtrlS:  ui.NewKeyAction("Save", l.saveCmd, false),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(l.app.Flash(), l.TextView), true),
 		ui.KeySlash:     ui.NewSharedKeyAction("Filter Mode", l.activateCmd, false),
 		tcell.KeyDelete: ui.NewSharedKeyAction("Erase", l.eraseCmd, false),
@@ -150,16 +149,6 @@ func (l *Logger) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 	l.cmdBuff.SetActive(false)
 	l.cmdBuff.Reset()
-
-	return nil
-}
-
-func (l *Logger) saveCmd(*tcell.EventKey) *tcell.EventKey {
-	if path, err := saveYAML(l.app.Config.K9s.ContextScreenDumpDir(), l.title, l.GetText(true)); err != nil {
-		l.app.Flash().Err(err)
-	} else {
-		l.app.Flash().Infof("Log %s saved successfully!", path)
-	}
 
 	return nil
 }

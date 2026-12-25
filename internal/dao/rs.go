@@ -4,14 +4,12 @@
 package dao
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/bl4ko/k9s/internal/client"
-	"github.com/bl4ko/k9s/internal/render"
 	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
@@ -22,22 +20,11 @@ import (
 )
 
 var (
-	_ ImageLister = (*ReplicaSet)(nil)
 )
 
 // ReplicaSet represents a replicaset K8s resource.
 type ReplicaSet struct {
 	Resource
-}
-
-// ListImages lists container images.
-func (r *ReplicaSet) ListImages(_ context.Context, fqn string) ([]string, error) {
-	rs, err := r.Load(r.Factory, fqn)
-	if err != nil {
-		return nil, err
-	}
-
-	return render.ExtractImages(&rs.Spec.Template.Spec), nil
 }
 
 // Load returns a given instance.

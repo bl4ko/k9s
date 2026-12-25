@@ -34,7 +34,6 @@ func (r ReplicaSet) Header(_ string) model1.Header {
 var defaultRSHeader = model1.Header{
 	model1.HeaderColumn{Name: colNamespace},
 	model1.HeaderColumn{Name: colName},
-	model1.HeaderColumn{Name: colVS, Attrs: model1.Attrs{VS: true}},
 	model1.HeaderColumn{Name: colDesired, Attrs: model1.Attrs{Align: tview.AlignRight}},
 	model1.HeaderColumn{Name: colCurrent, Attrs: model1.Attrs{Align: tview.AlignRight}},
 	model1.HeaderColumn{Name: colReady, Attrs: model1.Attrs{Align: tview.AlignRight}},
@@ -82,7 +81,6 @@ func (r ReplicaSet) defaultRow(raw *unstructured.Unstructured, row *model1.Row) 
 	row.Fields = model1.Fields{
 		rs.Namespace,
 		rs.Name,
-		computeVulScore(rs.Namespace, rs.Labels, &rs.Spec.Template.Spec),
 		strconv.Itoa(int(*rs.Spec.Replicas)),
 		strconv.Itoa(int(rs.Status.Replicas)),
 		strconv.Itoa(int(rs.Status.ReadyReplicas)),

@@ -30,7 +30,6 @@ const (
 	// NodeUnreachablePodReason is reason and message set on a pod when its state
 	// cannot be confirmed as kubelet is unresponsive on the node it is (was) running.
 	NodeUnreachablePodReason = "NodeLost" // k8s.io/kubernetes/pkg/util/node.NodeUnreachablePodReason
-	vulIdx                   = 2
 )
 
 const (
@@ -54,7 +53,6 @@ const (
 var defaultPodHeader = model1.Header{
 	model1.HeaderColumn{Name: colNamespace},
 	model1.HeaderColumn{Name: colName},
-	model1.HeaderColumn{Name: colVS, Attrs: model1.Attrs{VS: true}},
 	model1.HeaderColumn{Name: "PF"},
 	model1.HeaderColumn{Name: colReady},
 	model1.HeaderColumn{Name: colStatus},
@@ -178,7 +176,6 @@ func (p *Pod) defaultRow(pwm *PodWithMetrics, row *model1.Row) error {
 	row.Fields = model1.Fields{
 		ns,
 		n,
-		computeVulScore(ns, pwm.Raw.GetLabels(), spec),
 		"●",
 		strconv.Itoa(cReady) + "/" + strconv.Itoa(allCounts),
 		phase,

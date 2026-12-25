@@ -2,7 +2,6 @@ k9s:
   liveViewAutoRefresh: true
   gpuVendors:
     bozo: bozo/gpu.com
-  screenDumpDir: /tmp/k9s-test/screen-dumps
   refreshRate: 100
   apiServerTimeout: 30s
   maxConnRetry: 5
@@ -14,13 +13,11 @@ k9s:
     headless: false
     logoless: false
     crumbsless: false
-    splashless: false
     reactive: false
     noIcons: false
     invert: false
     defaultsToFullScreen: false
     useFullGVRTitle: true
-  skipLatestRevCheck: false
   disablePodCounting: false
   shellPod:
     image: busybox:1.37.0
@@ -28,11 +25,6 @@ k9s:
     limits:
       cpu: 100m
       memory: 100Mi
-  imageScans:
-    enable: false
-    exclusions:
-      namespaces: []
-      labels: {}
   logger:
     tail: 500
     buffer: 800

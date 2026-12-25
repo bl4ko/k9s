@@ -4,7 +4,6 @@
 package config_test
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -28,7 +27,6 @@ func init() {
 
 func TestConfigSave(t *testing.T) {
 	config.AppConfigFile = "/tmp/k9s-test/k9s.yaml"
-	sd := "/tmp/k9s-test/screen-dumps"
 	cl, ct := "cl-1", "ct-1-1"
 	_ = os.RemoveAll(("/tmp/k9s-test"))
 
@@ -43,9 +41,7 @@ func TestConfigSave(t *testing.T) {
 				ClusterName: &cl,
 				Context:     &ct,
 			},
-			k9sFlags: &config.Flags{
-				ScreenDumpDir: &sd,
-			},
+			k9sFlags: &config.Flags{},
 		},
 	}
 
@@ -277,38 +273,6 @@ func TestContextAliasesPath(t *testing.T) {
 			c := mock.NewMockConfig(t)
 			_, _ = c.K9s.ActivateContext(u.ct)
 			assert.Equal(t, contextPath(u.e), c.ContextAliasesPath())
-		})
-	}
-}
-
-func TestContextPluginsPath(t *testing.T) {
-	uu := map[string]struct {
-		ct, e string
-		err   error
-	}{
-		"empty": {
-			err: errors.New(`no active context available`),
-		},
-		"happy": {
-			ct: "ct-1-1",
-			e:  "cl-1/ct-1-1/plugins.yaml",
-		},
-		"not-exists": {
-			ct:  "fred",
-			err: errors.New(`no context found for: "fred"`),
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			c := mock.NewMockConfig(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
-			s, err := c.ContextPluginsPath()
-			if err != nil {
-				assert.Equal(t, u.err, err)
-			}
-			assert.Equal(t, contextPath(u.e), s)
 		})
 	}
 }
