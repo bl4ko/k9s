@@ -42,9 +42,11 @@ func (l *LogItem) ID() string {
 	return l.Container
 }
 
+const tsSpaces = "                              "
+
 // GetTimestamp fetch log lime timestamp
 func (l *LogItem) GetTimestamp() string {
-	index := bytes.Index(l.Bytes, []byte{' '})
+	index := bytes.IndexByte(l.Bytes, ' ')
 	if index < 0 {
 		return ""
 	}
@@ -68,26 +70,36 @@ func (l *LogItem) Size() int {
 
 // Render returns a log line as string.
 func (l *LogItem) Render(paint string, showTime bool, bb *bytes.Buffer) {
-	index := bytes.Index(l.Bytes, []byte{' '})
+	index := bytes.IndexByte(l.Bytes, ' ')
 	if showTime && index > 0 {
 		bb.WriteString("[gray::b]")
 		bb.Write(l.Bytes[:index])
-		bb.WriteString(" ")
-		if l := 30 - len(l.Bytes[:index]); l > 0 {
-			bb.Write(bytes.Repeat([]byte{' '}, l))
+		bb.WriteByte(' ')
+		if pad := 30 - index; pad > 0 {
+			if pad > len(tsSpaces) {
+				pad = len(tsSpaces)
+			}
+			bb.WriteString(tsSpaces[:pad])
 		}
 		bb.WriteString("[-::-]")
 	}
 
 	if l.Pod != "" {
-		bb.WriteString("[" + paint + "::]" + l.Pod)
+		bb.WriteByte('[')
+		bb.WriteString(paint)
+		bb.WriteString("::]")
+		bb.WriteString(l.Pod)
 	}
 
 	if !l.SingleContainer && l.Container != "" {
 		if l.Pod != "" {
-			bb.WriteString(" ")
+			bb.WriteByte(' ')
 		}
-		bb.WriteString("[" + paint + "::b]" + l.Container + "[-::-] ")
+		bb.WriteByte('[')
+		bb.WriteString(paint)
+		bb.WriteString("::b]")
+		bb.WriteString(l.Container)
+		bb.WriteString("[-::-] ")
 	} else if l.Pod != "" {
 		bb.WriteString("[-::] ")
 	}

@@ -17,7 +17,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/sets"
 )
@@ -333,7 +332,6 @@ func isDeprecated(gvr *client.GVR) bool {
 	return deprecatedGVRs.Has(gvr) || gvr.V() == ""
 }
 
-// loadCRDs Wait for the cache to synced and then add some additional properties to CRD.
 func loadCRDs(f Factory, m ResourceMetas) {
 	if f == nil || f.Client() == nil || !f.Client().ConnectionOK() {
 		return
@@ -346,13 +344,44 @@ func loadCRDs(f Factory, m ResourceMetas) {
 	}
 
 	for _, o := range oo {
-		var crd apiext.CustomResourceDefinition
-		err = runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &crd)
-		if err != nil {
-			slog.Error("CRD conversion failed", slogs.Error, err)
+		u, ok := o.(*unstructured.Unstructured)
+		if !ok {
 			continue
 		}
-		addCRDProperties(m, &crd)
+		addUnstructuredCRDProperties(m, u.Object)
+	}
+}
+
+func addUnstructuredCRDProperties(m ResourceMetas, obj map[string]any) {
+	group, _, _ := unstructured.NestedString(obj, "spec", "group")
+	plural, _, _ := unstructured.NestedString(obj, "spec", "names", "plural")
+	if group == "" || plural == "" {
+		return
+	}
+	versions, _, _ := unstructured.NestedSlice(obj, "spec", "versions")
+	for _, raw := range versions {
+		ver, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		vname, _ := ver["name"].(string)
+		if vname == "" {
+			continue
+		}
+		gvr := client.FromGVAndR(group+"/"+vname, plural)
+		meta, ok := m[gvr]
+		if !ok {
+			continue
+		}
+		if !slices.Contains(meta.Categories, crdCat) {
+			meta.Categories = append(meta.Categories, crdCat)
+		}
+		if sub, ok := ver["subresources"].(map[string]any); ok {
+			if _, hasScale := sub["scale"]; hasScale && !slices.Contains(meta.Categories, scaleCat) {
+				meta.Categories = append(meta.Categories, scaleCat)
+			}
+		}
+		m[gvr] = meta
 	}
 }
 

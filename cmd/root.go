@@ -162,10 +162,8 @@ func loadConfiguration() (*config.Config, error) {
 		errs = errors.Join(errs, err)
 	}
 
-	// Try to access server version if that fail. Connectivity issue?
-	// Skip connectivity checks if no context is configured
 	if k9sCfg.K9s.ActiveContextName() != "" {
-		if !conn.CheckConnectivity() {
+		if !conn.ConnectionOK() && !conn.CheckConnectivity() {
 			ctx := k9sCfg.K9s.ActiveContextName()
 			errs = errors.Join(errs, fmt.Errorf("cannot connect to context: %s", ctx))
 		}

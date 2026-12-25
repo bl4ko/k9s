@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	cacheSize     = 100
+	cacheSize     = 1024
 	cacheExpiry   = 5 * time.Minute
 	cacheMXAPIKey = "metricsAPI"
 	serverVersion = "serverVersion"
@@ -85,7 +85,7 @@ func InitConnection(config *Config, log *slog.Logger) (*APIClient, error) {
 
 // ConnectionOK returns connection status.
 func (a *APIClient) ConnectionOK() bool {
-	return a.connOK
+	return a.getConnOK()
 }
 
 func makeSAR(ns string, gvr *GVR, name string) *authorizationv1.SelfSubjectAccessReview {
@@ -201,7 +201,6 @@ func (a *APIClient) CanI(ns string, gvr *GVR, name string, verbs []string) (auth
 		}
 		if err != nil {
 			clog.Warn("Auth request failed", slogs.Error, err)
-			a.cache.Add(key, false, cacheExpiry)
 			return auth, err
 		}
 		if !resp.Status.Allowed {
@@ -314,27 +313,33 @@ func (a *APIClient) CheckConnectivity() bool {
 		}
 	}()
 
-	cfg, err := a.config.RESTConfig()
-	if err != nil {
-		slog.Error("RestConfig load failed", slogs.Error, err)
-		a.connOK = false
-		return a.connOK
-	}
-	cfg.Timeout = a.config.CallTimeout()
-	client, err := kubernetes.NewForConfig(cfg)
-	if err != nil {
-		slog.Error("Unable to connect to api server", slogs.Error, err)
-		a.setConnOK(false)
-		return a.getConnOK()
+	clt := a.getClient()
+	if clt == nil {
+		cfg, err := a.config.RESTConfig()
+		if err != nil {
+			slog.Error("RestConfig load failed", slogs.Error, err)
+			a.setConnOK(false)
+			return false
+		}
+		cfg.Timeout = a.config.CallTimeout()
+		created, err := kubernetes.NewForConfig(cfg)
+		if err != nil {
+			slog.Error("Unable to connect to api server", slogs.Error, err)
+			a.setConnOK(false)
+			return false
+		}
+		clt = created
+		a.setClient(clt)
 	}
 
-	if _, err := client.ServerVersion(); err == nil {
-		a.setClient(client)
+	if _, err := clt.Discovery().ServerVersion(); err == nil {
 		if !a.getConnOK() {
 			a.reset()
+			a.setClient(clt)
 		}
 	} else {
 		slog.Error("Unable to fetch server version", slogs.Error, err)
+		a.setClient(nil)
 		a.setConnOK(false)
 	}
 
@@ -587,7 +592,7 @@ func (a *APIClient) SwitchContext(name string) error {
 
 func (a *APIClient) reset() {
 	a.config.reset()
-	a.cache = cache.NewLRUExpireCache(cacheSize)
+	a.clearCache()
 	a.nsClient = nil
 
 	a.setDClient(nil)
@@ -616,10 +621,6 @@ func (a *APIClient) supportsMetricsResources() error {
 		return noMetricServerErr
 	}
 
-	defer func() {
-		a.cache.Add(cacheMXAPIKey, supported, cacheExpiry)
-	}()
-
 	dial, err := a.Dial()
 	if err != nil {
 		if a.HasActiveContext() {
@@ -636,10 +637,11 @@ func (a *APIClient) supportsMetricsResources() error {
 			continue
 		}
 		if checkMetricsVersion(&(apiGroups.Groups[i])) {
-			supported = true
+			a.cache.Add(cacheMXAPIKey, true, cacheExpiry)
 			return nil
 		}
 	}
+	a.cache.Add(cacheMXAPIKey, false, cacheExpiry)
 
 	return metricsUnsupportedErr
 }
