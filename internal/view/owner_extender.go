@@ -16,7 +16,6 @@ import (
 	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/bl4ko/k9s/internal/ui/dialog"
 	"github.com/derailed/tcell/v2"
-	"github.com/go-errors/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -69,7 +68,7 @@ func (v *OwnerExtender) findOwnerFor(path string) error {
 
 	u, ok := v.asUnstructuredObject(o)
 	if !ok {
-		return errors.Errorf("unsupported object type: %t", o)
+		return fmt.Errorf("unsupported object type: %T", o)
 	}
 
 	ns, _ := client.Namespaced(path)
@@ -91,7 +90,7 @@ func (v *OwnerExtender) findOwnerFor(path string) error {
 		return err
 	}
 
-	return errors.Errorf("no owner found")
+	return fmt.Errorf("no owner found")
 }
 
 func (v *OwnerExtender) jumpOwner(ns string, owner *metav1.OwnerReference) error {
@@ -102,7 +101,7 @@ func (v *OwnerExtender) jumpOwner(ns string, owner *metav1.OwnerReference) error
 
 	gvr, namespaced, found := dao.MetaAccess.GVK2GVR(gv, owner.Kind)
 	if !found {
-		return errors.Errorf("unsupported GVK: %s/%s", owner.APIVersion, owner.Kind)
+		return fmt.Errorf("unsupported GVK: %s/%s", owner.APIVersion, owner.Kind)
 	}
 
 	var ownerFQN string
