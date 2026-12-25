@@ -35,7 +35,6 @@ func (Reference) Header(string) model1.Header {
 }
 
 // Render renders a K8s resource to screen.
-// BOZO!! Pass in a row with pre-alloc fields??
 func (Reference) Render(o any, _ string, r *model1.Row) error {
 	ref, ok := o.(ReferenceRes)
 	if !ok {

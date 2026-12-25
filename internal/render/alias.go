@@ -32,7 +32,6 @@ func (Alias) Header(string) model1.Header {
 }
 
 // Render renders a K8s resource to screen.
-// BOZO!! Pass in a row with pre-alloc fields??
 func (Alias) Render(o any, _ string, r *model1.Row) error {
 	a, ok := o.(AliasRes)
 	if !ok {

@@ -100,20 +100,15 @@ func (t *Table) AddListener(l TableListener) {
 	t.listeners = append(t.listeners, l)
 }
 
-// RemoveListener delete a listener from the list.
 func (t *Table) RemoveListener(l TableListener) {
-	victim := -1
+	t.mx.Lock()
+	defer t.mx.Unlock()
+
 	for i, lis := range t.listeners {
 		if lis == l {
-			victim = i
-			break
+			t.listeners = append(t.listeners[:i], t.listeners[i+1:]...)
+			return
 		}
-	}
-
-	if victim >= 0 {
-		t.mx.Lock()
-		t.listeners = append(t.listeners[:victim], t.listeners[victim+1:]...)
-		t.mx.Unlock()
 	}
 }
 
@@ -290,35 +285,28 @@ func (t *Table) reconcile(ctx context.Context) error {
 	return t.data.Render(ctx, meta.Renderer, oo)
 }
 
-func (t *Table) fireTableChanged(data *model1.TableData) {
-	var ll []TableListener
+func (t *Table) snapshotListeners() []TableListener {
 	t.mx.RLock()
-	ll = t.listeners
+	ll := make([]TableListener, len(t.listeners))
+	copy(ll, t.listeners)
 	t.mx.RUnlock()
+	return ll
+}
 
-	for _, l := range ll {
+func (t *Table) fireTableChanged(data *model1.TableData) {
+	for _, l := range t.snapshotListeners() {
 		l.TableDataChanged(data)
 	}
 }
 
 func (t *Table) fireNoData(data *model1.TableData) {
-	var ll []TableListener
-	t.mx.RLock()
-	ll = t.listeners
-	t.mx.RUnlock()
-
-	for _, l := range ll {
+	for _, l := range t.snapshotListeners() {
 		l.TableNoData(data)
 	}
 }
 
 func (t *Table) fireTableLoadFailed(err error) {
-	var ll []TableListener
-	t.mx.RLock()
-	ll = t.listeners
-	t.mx.RUnlock()
-
-	for _, l := range ll {
+	for _, l := range t.snapshotListeners() {
 		l.TableLoadFailed(err)
 	}
 }
