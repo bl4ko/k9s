@@ -1,0 +1,14 @@
+name: gitleaks
+permissions:
+  contents: read
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scan:
+    uses: bl4ko/shared-actions/.github/workflows/gitleaks.yml@f9d5cc1ef824c7086aad3185b5ddcf102c226818 # main

@@ -6,7 +6,7 @@ package data_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config/data"
+	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -7,8 +7,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
+	"github.com/bl4ko/k9s/internal/config"
+	"github.com/bl4ko/k9s/internal/model"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 )

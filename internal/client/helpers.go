@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bl4ko/k9s/internal/slogs"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/derailed/k9s/internal"
+	"github.com/bl4ko/k9s/internal"
 	"github.com/sahilm/fuzzy"
 )
 

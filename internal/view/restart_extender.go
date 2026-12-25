@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/ui/dialog"
+	"github.com/bl4ko/k9s/internal/dao"
+	"github.com/bl4ko/k9s/internal/ui"
+	"github.com/bl4ko/k9s/internal/ui/dialog"
 	"github.com/derailed/tcell/v2"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )

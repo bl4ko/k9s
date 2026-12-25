@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/ui"
+	"github.com/bl4ko/k9s/internal/dao"
+	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/derailed/tview"
 )
 

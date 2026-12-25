@@ -6,7 +6,7 @@ package ui
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/render"
+	"github.com/bl4ko/k9s/internal/render"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -8,9 +8,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/ui"
+	"github.com/bl4ko/k9s/internal/client"
+	"github.com/bl4ko/k9s/internal/render"
+	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/derailed/tcell/v2"
 )
 

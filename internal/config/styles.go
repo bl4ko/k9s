@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/config/json"
+	"github.com/bl4ko/k9s/internal/config/data"
+	"github.com/bl4ko/k9s/internal/config/json"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"gopkg.in/yaml.v3"

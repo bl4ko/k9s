@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/derailed/k9s/internal"
+	"github.com/bl4ko/k9s/internal"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/labels"

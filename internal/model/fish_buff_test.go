@@ -7,7 +7,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/derailed/k9s/internal/model"
+	"github.com/bl4ko/k9s/internal/model"
 	"github.com/stretchr/testify/assert"
 )
 

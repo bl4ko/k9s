@@ -7,8 +7,8 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config/mock"
+	"github.com/bl4ko/k9s/internal/client"
+	"github.com/bl4ko/k9s/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 )
 
