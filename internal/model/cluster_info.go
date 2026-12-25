@@ -113,44 +113,54 @@ func (c *ClusterInfo) Refresh() {
 	data.K9sVer = NewSemVer(c.version).String()
 	data.K9sLatest = ""
 
-	if c.data.Deltas(data) {
-		c.fireMetaChanged(c.data, data)
+	c.mx.Lock()
+	prev := c.data
+	changed := prev.Deltas(data)
+	c.data = data
+	c.mx.Unlock()
+
+	if changed {
+		c.fireMetaChanged(prev, data)
 	} else {
 		c.fireNoMetaChanged(data)
 	}
-	c.mx.Lock()
-	c.data = data
-	c.mx.Unlock()
 }
 
-// AddListener adds a new model listener.
 func (c *ClusterInfo) AddListener(l ClusterInfoListener) {
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
 	c.listeners = append(c.listeners, l)
 }
 
-// RemoveListener delete a listener from the list.
 func (c *ClusterInfo) RemoveListener(l ClusterInfoListener) {
-	victim := -1
+	c.mx.Lock()
+	defer c.mx.Unlock()
+
 	for i, lis := range c.listeners {
 		if lis == l {
-			victim = i
-			break
+			c.listeners = append(c.listeners[:i], c.listeners[i+1:]...)
+			return
 		}
-	}
-
-	if victim >= 0 {
-		c.listeners = append(c.listeners[:victim], c.listeners[victim+1:]...)
 	}
 }
 
+func (c *ClusterInfo) snapshotListeners() []ClusterInfoListener {
+	c.mx.RLock()
+	ll := make([]ClusterInfoListener, len(c.listeners))
+	copy(ll, c.listeners)
+	c.mx.RUnlock()
+	return ll
+}
+
 func (c *ClusterInfo) fireMetaChanged(prev, cur *ClusterMeta) {
-	for _, l := range c.listeners {
+	for _, l := range c.snapshotListeners() {
 		l.ClusterInfoChanged(prev, cur)
 	}
 }
 
 func (c *ClusterInfo) fireNoMetaChanged(data *ClusterMeta) {
-	for _, l := range c.listeners {
+	for _, l := range c.snapshotListeners() {
 		l.ClusterInfoUpdated(data)
 	}
 }

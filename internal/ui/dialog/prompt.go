@@ -5,6 +5,7 @@ package dialog
 
 import (
 	"context"
+	"sync"
 
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/ui"
@@ -24,9 +25,15 @@ func ShowPrompt(styles *config.Dialog, pages *ui.Pages, title, msg string, actio
 		SetFieldTextColor(styles.FieldFgColor.Color())
 
 	ctx, cancelCtx := context.WithCancel(context.Background())
+	var dismissOnce sync.Once
+	closeDialog := func() {
+		dismissOnce.Do(func() {
+			dismiss(pages)
+		})
+	}
 
 	f.AddButton("Cancel", func() {
-		dismiss(pages)
+		closeDialog()
 		cancelCtx()
 		cancel()
 	})
@@ -45,7 +52,7 @@ func ShowPrompt(styles *config.Dialog, pages *ui.Pages, title, msg string, actio
 	modal.SetText(msg)
 	modal.SetTextColor(styles.FgColor.Color())
 	modal.SetDoneFunc(func(int, string) {
-		dismiss(pages)
+		closeDialog()
 		cancelCtx()
 		cancel()
 	})
@@ -55,6 +62,6 @@ func ShowPrompt(styles *config.Dialog, pages *ui.Pages, title, msg string, actio
 
 	go func() {
 		action(ctx)
-		dismiss(pages)
+		closeDialog()
 	}()
 }

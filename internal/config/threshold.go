@@ -90,14 +90,14 @@ func (t Threshold) LevelFor(k string, v int) SeverityLevel {
 	return SeverityLow
 }
 
-// SeverityColor returns a defcon level associated level.
 func (t *Threshold) SeverityColor(k string, v int) string {
-	//nolint:exhaustive
 	switch t.LevelFor(k, v) {
 	case SeverityHigh:
 		return "red"
 	case SeverityMedium:
 		return "orangered"
+	case SeverityLow:
+		return colorGreen
 	default:
 		return colorGreen
 	}

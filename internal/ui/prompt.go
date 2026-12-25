@@ -147,7 +147,6 @@ func (p *Prompt) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 		return evt
 	}
 
-	//nolint:exhaustive
 	switch evt.Key() {
 	case tcell.KeyBackspace2, tcell.KeyBackspace, tcell.KeyDelete:
 		p.model.Delete()
@@ -288,10 +287,11 @@ func (p *Prompt) prefixesFor(k model.BufferKind) (ic, prefix rune) {
 		}
 	}()
 
-	//nolint:exhaustive
 	switch k {
 	case model.CommandBuffer:
 		return '🐶', '>'
+	case model.FilterBuffer:
+		return '🐩', '/'
 	default:
 		return '🐩', '/'
 	}
@@ -313,10 +313,11 @@ func isValidInputRune(r rune) bool {
 }
 
 func (p *Prompt) colorFor(k model.BufferKind) tcell.Color {
-	//nolint:exhaustive
 	switch k {
 	case model.CommandBuffer:
 		return p.styles.Prompt().Border.CommandColor.Color()
+	case model.FilterBuffer:
+		return p.styles.Prompt().Border.DefaultColor.Color()
 	default:
 		return p.styles.Prompt().Border.DefaultColor.Color()
 	}

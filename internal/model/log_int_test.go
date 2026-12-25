@@ -6,12 +6,13 @@ package model
 import (
 	"context"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/dao"
-	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestUpdateLogs(t *testing.T) {
@@ -30,8 +31,9 @@ func TestUpdateLogs(t *testing.T) {
 	for i := range 2 * size {
 		c <- dao.NewLogItemFromString("line" + strconv.Itoa(i))
 	}
-	time.Sleep(2 * time.Second)
-	assert.Equal(t, size, v.count)
+	require.Eventually(t, func() bool {
+		return int(v.count.Load()) == size
+	}, 2*time.Second, 5*time.Millisecond)
 }
 
 func BenchmarkUpdateLogs(b *testing.B) {
@@ -56,8 +58,6 @@ func BenchmarkUpdateLogs(b *testing.B) {
 	close(c)
 }
 
-// Helpers...
-
 func makeLogOpts(count int) *dao.LogOptions {
 	return &dao.LogOptions{
 		Path:      "fred",
@@ -67,7 +67,7 @@ func makeLogOpts(count int) *dao.LogOptions {
 }
 
 type mockLogView struct {
-	count int
+	count atomic.Int64
 }
 
 func newMockLogView() *mockLogView {
@@ -75,7 +75,7 @@ func newMockLogView() *mockLogView {
 }
 
 func (t *mockLogView) LogChanged(ll [][]byte) {
-	t.count += len(ll)
+	t.count.Add(int64(len(ll)))
 }
 func (*mockLogView) LogStop()        {}
 func (*mockLogView) LogCanceled()    {}

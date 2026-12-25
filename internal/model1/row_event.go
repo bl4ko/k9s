@@ -4,8 +4,6 @@
 package model1
 
 import (
-	"fmt"
-	"log/slog"
 	"sort"
 	"strings"
 
@@ -386,17 +384,7 @@ func (s *strKeySorter) Less(i, j int) bool {
 	return !less
 }
 
-// For debugging...
-func (re RowEvents) Dump(msg string) {
-	slog.Debug("[DEBUG] RowEvents" + msg)
-	for _, r := range re.events {
-		slog.Debug(fmt.Sprintf("   %#v", r))
-	}
-}
-
-// ----------------------------------------------------------------------------
-
-// RowEventSorter sorts row events by a given colon.
+// RowEventSorter sorts row events by a given column.
 type RowEventSorter struct {
 	Events     *RowEvents
 	Index      int

@@ -6,15 +6,17 @@ package model_test
 import (
 	"errors"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/bl4ko/k9s/internal/model"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestFlash(t *testing.T) {
-	const delay = 1 * time.Millisecond
+	const delay = 5 * time.Millisecond
 
 	uu := map[string]struct {
 		level model.FlashLevel
@@ -42,7 +44,10 @@ func TestFlash(t *testing.T) {
 				f.Err(errors.New(u.e))
 			}
 
-			time.Sleep(5 * delay)
+			require.Eventually(t, func() bool {
+				s, _, _ := v.getMetrics()
+				return s == 1
+			}, time.Second, time.Millisecond)
 			s, l, m := v.getMetrics()
 			assert.Equal(t, 1, s)
 			assert.Equal(t, u.level, l)
@@ -52,7 +57,7 @@ func TestFlash(t *testing.T) {
 }
 
 func TestFlashBurst(t *testing.T) {
-	const delay = 1 * time.Millisecond
+	const delay = 5 * time.Millisecond
 
 	f := model.NewFlash(delay)
 	v := newFlash()
@@ -63,7 +68,10 @@ func TestFlashBurst(t *testing.T) {
 		f.Info(fmt.Sprintf("test-%d", i))
 	}
 
-	time.Sleep(5 * delay)
+	require.Eventually(t, func() bool {
+		s, _, _ := v.getMetrics()
+		return s == count
+	}, time.Second, time.Millisecond)
 	s, l, m := v.getMetrics()
 	assert.Equal(t, count, s)
 	assert.Equal(t, model.FlashInfo, l)
@@ -71,6 +79,7 @@ func TestFlashBurst(t *testing.T) {
 }
 
 type flash struct {
+	mx         sync.Mutex
 	set, clear int
 	level      model.FlashLevel
 	msg        string
@@ -81,16 +90,20 @@ func newFlash() *flash {
 }
 
 func (f *flash) getMetrics() (val int, lvl model.FlashLevel, msg string) {
+	f.mx.Lock()
+	defer f.mx.Unlock()
 	return f.set, f.level, f.msg
 }
 
 func (f *flash) listen(c model.FlashChan) {
 	for m := range c {
+		f.mx.Lock()
 		if m.IsClear() {
 			f.clear++
 		} else {
 			f.set++
 			f.level, f.msg = m.Level, m.Text
 		}
+		f.mx.Unlock()
 	}
 }

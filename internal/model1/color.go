@@ -31,13 +31,11 @@ var (
 	CompletedColor tcell.Color
 )
 
-// DefaultColorer set the default table row colors.
 func DefaultColorer(ns string, h Header, re *RowEvent) tcell.Color {
 	if !IsValid(ns, h, re.Row) {
 		return ErrColor
 	}
 
-	//nolint:exhaustive
 	switch re.Kind {
 	case EventAdd:
 		return AddColor
@@ -45,6 +43,8 @@ func DefaultColorer(ns string, h Header, re *RowEvent) tcell.Color {
 		return ModColor
 	case EventDelete:
 		return KillColor
+	case EventUnchanged, EventClear:
+		return StdColor
 	default:
 		return StdColor
 	}

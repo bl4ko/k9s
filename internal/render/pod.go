@@ -426,12 +426,13 @@ func currentRes(ccmx []mv1beta1.ContainerMetrics) (cpuQ, memQ *resource.Quantity
 }
 
 func (*Pod) mapQOS(class v1.PodQOSClass) string {
-	//nolint:exhaustive
 	switch class {
 	case v1.PodQOSGuaranteed:
 		return "GA"
 	case v1.PodQOSBurstable:
 		return "BU"
+	case v1.PodQOSBestEffort:
+		return "BE"
 	default:
 		return "BE"
 	}

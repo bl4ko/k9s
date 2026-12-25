@@ -251,11 +251,3 @@ func (h Header) IndexOf(colName string, includeWide bool) (int, bool) {
 	}
 	return -1, false
 }
-
-// Dump for debugging.
-func (h Header) Dump() {
-	slog.Debug("HEADER")
-	for i, c := range h {
-		slog.Debug(fmt.Sprintf("%d %q -- %t", i, c.Name, c.Wide))
-	}
-}

@@ -175,24 +175,26 @@ func (c *ClusterInfo) updateStyle() {
 // Helpers...
 
 func flashLevel(l config.SeverityLevel) model.FlashLevel {
-	//nolint:exhaustive
 	switch l {
 	case config.SeverityHigh:
 		return model.FlashErr
 	case config.SeverityMedium:
 		return model.FlashWarn
+	case config.SeverityLow:
+		return model.FlashInfo
 	default:
 		return model.FlashInfo
 	}
 }
 
 func flashMessage(l config.SeverityLevel) string {
-	//nolint:exhaustive
 	switch l {
 	case config.SeverityHigh:
 		return "Critical"
 	case config.SeverityMedium:
 		return "Warning"
+	case config.SeverityLow:
+		return "OK"
 	default:
 		return "OK"
 	}

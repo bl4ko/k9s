@@ -88,26 +88,26 @@ func (f *Flash) flashEmoji(l model.FlashLevel) string {
 	if f.app.Config.K9s.UI.NoIcons {
 		return ""
 	}
-	//nolint:exhaustive
 	switch l {
 	case model.FlashWarn:
 		return emoDoh
 	case model.FlashErr:
 		return emoRed
+	case model.FlashInfo:
+		return emoHappy
 	default:
 		return emoHappy
 	}
 }
 
-// Helpers...
-
 func flashColor(l model.FlashLevel) tcell.Color {
-	//nolint:exhaustive
 	switch l {
 	case model.FlashWarn:
 		return tcell.ColorOrange
 	case model.FlashErr:
 		return tcell.ColorOrangeRed
+	case model.FlashInfo:
+		return tcell.ColorNavajoWhite
 	default:
 		return tcell.ColorNavajoWhite
 	}
