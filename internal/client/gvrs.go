@@ -50,20 +50,12 @@ var (
 	PmxGVR = NewGVR("metrics.k8s.io/v1beta1/pods")
 
 	// K9s...
-	CpuGVR = NewGVR("cpu")
-	MemGVR = NewGVR("memory")
 	WkGVR  = NewGVR("workloads")
 	CoGVR  = NewGVR("containers")
 	CtGVR  = NewGVR("contexts")
 	RefGVR = NewGVR("references")
-	PuGVR  = NewGVR("pulses")
-	ScnGVR = NewGVR("scans")
-	DirGVR = NewGVR("dirs")
 	PfGVR  = NewGVR("portforwards")
-	SdGVR  = NewGVR("screendumps")
-	BeGVR  = NewGVR("benchmarks")
 	AliGVR = NewGVR("aliases")
-	XGVR   = NewGVR("xrays")
 	HlpGVR = NewGVR("help")
 	QGVR   = NewGVR("quit")
 
@@ -83,20 +75,12 @@ var (
 )
 
 var reservedGVRs = sets.New(
-	CpuGVR,
-	MemGVR,
 	WkGVR,
 	CoGVR,
 	CtGVR,
 	RefGVR,
-	PuGVR,
-	ScnGVR,
-	DirGVR,
 	PfGVR,
-	SdGVR,
-	BeGVR,
 	AliGVR,
-	XGVR,
 	HlpGVR,
 	QGVR,
 	HmGVR,

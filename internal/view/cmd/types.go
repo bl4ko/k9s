@@ -10,7 +10,6 @@ import (
 )
 
 const (
-	cowCmd         = "cow"
 	canCmd         = "can"
 	nsFlag         = "-n"
 	filterFlag     = "/"
@@ -45,12 +44,6 @@ var (
 		"namespace",
 		"namespaces",
 	)
-	dirCmd = sets.New(
-		"dir",
-		"dirs",
-		"d",
-		"ls",
-	)
 	bailCmd = sets.New(
 		"q",
 		"q!",
@@ -68,10 +61,5 @@ var (
 		"a",
 		"alias",
 		"aliases",
-	)
-	xrayCmd = sets.New(
-		"x",
-		"xr",
-		"xray",
 	)
 )

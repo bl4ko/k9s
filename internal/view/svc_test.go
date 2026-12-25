@@ -15,12 +15,6 @@ import (
 )
 
 func init() {
-	dao.MetaAccess.RegisterMeta(client.DirGVR.String(), &metav1.APIResource{
-		Name:         "dirs",
-		SingularName: "dir",
-		Kind:         "Directory",
-		Categories:   []string{"k9s"},
-	})
 	dao.MetaAccess.RegisterMeta(client.PodGVR.String(), &metav1.APIResource{
 		Name:         "pods",
 		SingularName: "pod",
@@ -127,14 +121,6 @@ func init() {
 		Categories:   []string{"k9s"},
 	})
 
-	dao.MetaAccess.RegisterMeta(client.SdGVR.String(), &metav1.APIResource{
-		Name:         "screendumps",
-		SingularName: "screendump",
-		Namespaced:   true,
-		Kind:         "ScreenDumps",
-		Verbs:        []string{"get", "list", "watch", "delete"},
-		Categories:   []string{"k9s"},
-	})
 	dao.MetaAccess.RegisterMeta(client.StsGVR.String(), &metav1.APIResource{
 		Name:         "statefulsets",
 		SingularName: "statefulset",
@@ -174,5 +160,5 @@ func TestServiceNew(t *testing.T) {
 
 	require.NoError(t, s.Init(makeCtx(t)))
 	assert.Equal(t, "Services", s.Name())
-	assert.Len(t, s.Hints(), 13)
+	assert.Len(t, s.Hints(), 12)
 }

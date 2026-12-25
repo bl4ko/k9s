@@ -86,19 +86,6 @@ func (c *Command) Reset(path string, nuke bool) error {
 	return nil
 }
 
-var allowedCmds = sets.New[*client.GVR](
-	client.PodGVR,
-	client.SvcGVR,
-	client.DpGVR,
-	client.DsGVR,
-	client.StsGVR,
-	client.RsGVR,
-)
-
-func allowedXRay(gvr *client.GVR) bool {
-	return allowedCmds.Has(gvr)
-}
-
 func (c *Command) contextCmd(p *cmd.Interpreter, pushCmd bool) error {
 	ct, ok := p.ContextArg()
 	if !ok {
@@ -141,35 +128,6 @@ func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
 	v.SetFilter(filter, true)
 
 	return c.exec(p, client.AliGVR, v, false, pushCmd)
-}
-
-func (c *Command) xrayCmd(p *cmd.Interpreter, pushCmd bool) error {
-	arg, cns, ok := p.XrayArgs()
-	if !ok {
-		return errors.New("invalid command. use `xray xxx`")
-	}
-	if c.alias == nil {
-		return fmt.Errorf("no connection available")
-	}
-	gvr, ok := c.alias.Resolve(cmd.NewInterpreter(arg))
-	if !ok {
-		return fmt.Errorf("invalid resource name: %q", arg)
-	}
-	if !allowedXRay(gvr) {
-		return fmt.Errorf("unsupported resource %q", arg)
-	}
-	ns := c.app.Config.ActiveNamespace()
-	if cns != "" {
-		ns = cns
-	}
-	if err := c.app.Config.SetActiveNamespace(client.CleanseNamespace(ns)); err != nil {
-		return err
-	}
-	if err := c.app.switchNS(ns); err != nil {
-		return err
-	}
-
-	return c.exec(p, client.XGVR, NewXray(gvr), true, pushCmd)
 }
 
 // Run execs the command by showing associated display.
@@ -269,22 +227,12 @@ func (c *Command) defaultCmd(isRoot bool) error {
 
 func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 	switch {
-	case p.IsCowCmd():
-		if msg, ok := p.CowArg(); !ok {
-			c.app.Flash().Errf("Invalid command. Use `cow xxx`")
-		} else {
-			c.app.cowCmd(msg)
-		}
 	case p.IsBailCmd():
 		c.app.BailOut(0)
 	case p.IsHelpCmd():
 		_ = c.app.helpCmd(nil)
 	case p.IsAliasCmd():
 		if err := c.aliasCmd(p, pushCmd); err != nil {
-			c.app.Flash().Err(err)
-		}
-	case p.IsXrayCmd():
-		if err := c.xrayCmd(p, pushCmd); err != nil {
 			c.app.Flash().Err(err)
 		}
 	case p.IsRBACCmd():
@@ -299,12 +247,6 @@ func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 		}
 	case p.IsNamespaceCmd():
 		return c.namespaceCmd(p)
-	case p.IsDirCmd():
-		if a, ok := p.DirArg(); !ok {
-			c.app.Flash().Errf("Invalid command. Use `dir xxx`")
-		} else if err := c.app.dirCmd(a, pushCmd); err != nil {
-			c.app.Flash().Err(err)
-		}
 	default:
 		return false
 	}

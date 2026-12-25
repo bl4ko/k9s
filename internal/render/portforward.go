@@ -57,8 +57,6 @@ func (PortForward) Header(string) model1.Header {
 		model1.HeaderColumn{Name: "CONTAINER"},
 		model1.HeaderColumn{Name: colPorts},
 		model1.HeaderColumn{Name: "URL"},
-		model1.HeaderColumn{Name: "C"},
-		model1.HeaderColumn{Name: "N"},
 		model1.HeaderColumn{Name: colValid, Attrs: model1.Attrs{Wide: true}},
 		model1.HeaderColumn{Name: colAge, Attrs: model1.Attrs{Time: true}},
 	}
@@ -80,9 +78,7 @@ func (PortForward) Render(o any, _ string, r *model1.Row) error {
 		trimContainer(n),
 		pf.Container(),
 		pf.Port(),
-		UrlFor(pf.Config.Host, pf.Config.Path, ports[0], pf.Address()),
-		AsThousands(int64(pf.Config.C)),
-		AsThousands(int64(pf.Config.N)),
+		UrlFor(ports[0], pf.Address()),
 		"",
 		ToAge(metav1.Time{Time: pf.Age()}),
 	}
@@ -103,28 +99,14 @@ func trimContainer(n string) string {
 	return name
 }
 
-// UrlFor computes fq url for a given benchmark configuration.
-func UrlFor(host, path, port, address string) string {
-	if host == "" {
-		host = address
-	}
-	if path == "" {
-		path = "/"
-	}
-
-	return "http://" + host + ":" + port + path
+// UrlFor computes url for a port forward.
+func UrlFor(port, address string) string {
+	return "http://" + address + ":" + port + "/"
 }
 
-// BenchCfg represents a benchmark configuration.
-type BenchCfg struct {
-	C, N       int
-	Host, Path string
-}
-
-// ForwardRes represents a benchmark resource.
+// ForwardRes represents a port forward resource.
 type ForwardRes struct {
 	Forwarder
-	Config BenchCfg
 }
 
 // GetObjectKind returns a schema object.

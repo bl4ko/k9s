@@ -10,7 +10,6 @@ import (
 	"log/slog"
 
 	"github.com/bl4ko/k9s/internal/client"
-	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/slogs"
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
@@ -32,22 +31,11 @@ var (
 	_ Scalable        = (*Deployment)(nil)
 	_ Controller      = (*Deployment)(nil)
 	_ ContainsPodSpec = (*Deployment)(nil)
-	_ ImageLister     = (*Deployment)(nil)
 )
 
 // Deployment represents a deployment K8s resource.
 type Deployment struct {
 	Resource
-}
-
-// ListImages lists container images.
-func (d *Deployment) ListImages(_ context.Context, fqn string) ([]string, error) {
-	dp, err := d.GetInstance(fqn)
-	if err != nil {
-		return nil, err
-	}
-
-	return render.ExtractImages(&dp.Spec.Template.Spec), nil
 }
 
 // Scale a Deployment.

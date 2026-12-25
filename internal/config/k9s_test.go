@@ -123,16 +123,13 @@ func TestK9sMerge(t *testing.T) {
 		"override": {
 			k1: &config.K9s{
 				LiveViewAutoRefresh: false,
-				ScreenDumpDir:       "",
 				RefreshRate:         0,
 				MaxConnRetry:        0,
 				ReadOnly:            false,
 				NoExitOnCtrlC:       false,
 				UI:                  config.UI{},
-				SkipLatestRevCheck:  false,
 				DisablePodCounting:  false,
 				ShellPod:            new(config.ShellPod),
-				ImageScans:          config.ImageScans{},
 				Logger:              config.Logger{},
 				Thresholds:          nil,
 			},
@@ -143,16 +140,13 @@ func TestK9sMerge(t *testing.T) {
 			},
 			ek: &config.K9s{
 				LiveViewAutoRefresh: true,
-				ScreenDumpDir:       "",
 				RefreshRate:         0,
 				MaxConnRetry:        100,
 				ReadOnly:            false,
 				NoExitOnCtrlC:       false,
 				UI:                  config.UI{},
-				SkipLatestRevCheck:  false,
 				DisablePodCounting:  false,
 				ShellPod:            config.NewShellPod(),
-				ImageScans:          config.ImageScans{},
 				Logger:              config.Logger{},
 				Thresholds:          nil,
 			},
@@ -166,22 +160,6 @@ func TestK9sMerge(t *testing.T) {
 			assert.Equal(t, u.ek, u.k1)
 		})
 	}
-}
-
-func TestContextScreenDumpDir(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
-	_, err := cfg.K9s.ActivateContext("ct-1-1")
-
-	require.NoError(t, err)
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
-	assert.Equal(t, "/tmp/k9s-test/screen-dumps/cl-1/ct-1-1", cfg.K9s.ContextScreenDumpDir())
-}
-
-func TestAppScreenDumpDir(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
-
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
-	assert.Equal(t, "/tmp/k9s-test/screen-dumps", cfg.K9s.AppScreenDumpDir())
 }
 
 func TestK9sLogo(t *testing.T) {

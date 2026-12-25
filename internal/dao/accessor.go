@@ -8,14 +8,10 @@ import (
 )
 
 var accessors = Accessors{
-	client.WkGVR:  new(Workload),
-	client.CtGVR:  new(Context),
-	client.CoGVR:  new(Container),
-	client.ScnGVR: new(ImageScan),
-	client.SdGVR:  new(ScreenDump),
-	client.BeGVR:  new(Benchmark),
-	client.PfGVR:  new(PortForward),
-	client.DirGVR: new(Dir),
+	client.WkGVR: new(Workload),
+	client.CtGVR: new(Context),
+	client.CoGVR: new(Container),
+	client.PfGVR: new(PortForward),
 
 	client.SvcGVR:  new(Service),
 	client.PodGVR:  new(Pod),

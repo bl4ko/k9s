@@ -1,7 +1,6 @@
 k9s:
   liveViewAutoRefresh: true
   gpuVendors: {}
-  screenDumpDir: /tmp/k9s-test/screen-dumps
   refreshRate: 2
   apiServerTimeout: 10s
   maxConnRetry: 5
@@ -13,13 +12,11 @@ k9s:
     headless: false
     logoless: false
     crumbsless: false
-    splashless: false
     reactive: false
     noIcons: false
     invert: false
     defaultsToFullScreen: false
     useFullGVRTitle: false
-  skipLatestRevCheck: false
   disablePodCounting: false
   shellPod:
     image: busybox:1.37.0
@@ -27,11 +24,6 @@ k9s:
     limits:
       cpu: 100m
       memory: 100Mi
-  imageScans:
-    enable: false
-    exclusions:
-      namespaces: []
-      labels: {}
   logger:
     tail: 200
     buffer: 2000

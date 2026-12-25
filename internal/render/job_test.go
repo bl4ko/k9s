@@ -18,7 +18,7 @@ func TestJobRender(t *testing.T) {
 
 	require.NoError(t, c.Render(load(t, "job"), "", &r))
 	assert.Equal(t, "default/hello-1567179180", r.ID)
-	assert.Equal(t, model1.Fields{"default", "hello-1567179180", "n/a", "1/1", "8s", "controller-uid=7473e6d0-cb3b-11e9-990f-42010a800218", "c1", "blang/busybox-bash"}, r.Fields[:8])
+	assert.Equal(t, model1.Fields{"default", "hello-1567179180", "1/1", "8s", "controller-uid=7473e6d0-cb3b-11e9-990f-42010a800218", "c1", "blang/busybox-bash"}, r.Fields[:7])
 }
 
 func TestJobRenderValid(t *testing.T) {
@@ -52,7 +52,7 @@ func TestJobRenderValid(t *testing.T) {
 			c := render.Job{}
 			r := model1.NewRow(10)
 			require.NoError(t, c.Render(o, "", &r))
-			assert.Equal(t, u.valid, r.Fields[8])
+			assert.Equal(t, u.valid, r.Fields[7])
 		})
 	}
 }

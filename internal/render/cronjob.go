@@ -19,7 +19,6 @@ import (
 var defaultCJHeader = model1.Header{
 	model1.HeaderColumn{Name: colNamespace},
 	model1.HeaderColumn{Name: colName},
-	model1.HeaderColumn{Name: colVS, Attrs: model1.Attrs{VS: true}},
 	model1.HeaderColumn{Name: "SCHEDULE"},
 	model1.HeaderColumn{Name: "SUSPEND"},
 	model1.HeaderColumn{Name: "ACTIVE"},
@@ -78,7 +77,6 @@ func (CronJob) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
 	r.Fields = model1.Fields{
 		cj.Namespace,
 		cj.Name,
-		computeVulScore(cj.Namespace, cj.Labels, &cj.Spec.JobTemplate.Spec.Template.Spec),
 		cj.Spec.Schedule,
 		boolPtrToStr(cj.Spec.Suspend),
 		strconv.Itoa(len(cj.Status.Active)),

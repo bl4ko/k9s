@@ -5,11 +5,6 @@ package view
 
 import (
 	"context"
-	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -70,34 +65,6 @@ func TestHeaderIndex(t *testing.T) {
 			assert.Equal(t, u.e, i)
 		})
 	}
-}
-
-func TestTableSave(t *testing.T) {
-	v := NewTable(client.NewGVR("test"))
-	require.NoError(t, v.Init(makeContext(t)))
-	v.SetTitle("k9s-test")
-
-	require.NoError(t, ensureDumpDir("/tmp/test-dumps"))
-	dir := v.app.Config.K9s.ContextScreenDumpDir()
-	c1, _ := os.ReadDir(dir)
-	v.saveCmd(nil)
-
-	c2, _ := os.ReadDir(dir)
-	assert.Len(t, c2, len(c1)+1)
-}
-
-func TestComputeFilenameKeepsDirCase(t *testing.T) {
-	// Context names often have capitals, and their dump dir is created as is.
-	dir := filepath.Join(t.TempDir(), "MyCluster", "Prod")
-
-	f, err := computeFilename(dir, "default", "Pods", "")
-	require.NoError(t, err)
-	assert.Equal(t, dir, filepath.Dir(f))
-	assert.True(t, strings.HasPrefix(filepath.Base(f), "pods-default-"), filepath.Base(f))
-
-	f, err = saveTable(dir, "Pods", "", model1.NewTableData(client.PodGVR))
-	require.NoError(t, err)
-	assert.FileExists(t, f)
 }
 
 func TestTableNew(t *testing.T) {
@@ -262,15 +229,4 @@ func makeContext(t *testing.T) context.Context {
 	a := NewApp(mock.NewMockConfig(t))
 	ctx := context.WithValue(context.Background(), internal.KeyApp, a)
 	return context.WithValue(ctx, internal.KeyStyles, a.Styles)
-}
-
-func ensureDumpDir(n string) error {
-	config.AppDumpsDir = n
-	if _, err := os.Stat(n); errors.Is(err, fs.ErrNotExist) {
-		return os.Mkdir(n, 0700)
-	}
-	if err := os.RemoveAll(n); err != nil {
-		return err
-	}
-	return os.Mkdir(n, 0700)
 }

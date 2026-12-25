@@ -37,7 +37,6 @@ var defaultGPUVendors = gpuVendors{
 type K9s struct {
 	LiveViewAutoRefresh bool       `json:"liveViewAutoRefresh" yaml:"liveViewAutoRefresh"`
 	GPUVendors          gpuVendors `json:"gpuVendors" yaml:"gpuVendors"`
-	ScreenDumpDir       string     `json:"screenDumpDir" yaml:"screenDumpDir,omitempty"`
 	RefreshRate         float32    `json:"refreshRate" yaml:"refreshRate"`
 	APIServerTimeout    string     `json:"apiServerTimeout" yaml:"apiServerTimeout"`
 	MaxConnRetry        int32      `json:"maxConnRetry" yaml:"maxConnRetry"`
@@ -45,17 +44,14 @@ type K9s struct {
 	NoExitOnCtrlC       bool       `json:"noExitOnCtrlC" yaml:"noExitOnCtrlC"`
 	PortForwardAddress  string     `json:"portForwardAddress" yaml:"portForwardAddress"`
 	UI                  UI         `json:"ui" yaml:"ui"`
-	SkipLatestRevCheck  bool       `json:"skipLatestRevCheck" yaml:"skipLatestRevCheck"`
 	DisablePodCounting  bool       `json:"disablePodCounting" yaml:"disablePodCounting"`
 	ShellPod            *ShellPod  `json:"shellPod" yaml:"shellPod"`
-	ImageScans          ImageScans `json:"imageScans" yaml:"imageScans"`
 	Logger              Logger     `json:"logger" yaml:"logger"`
 	Thresholds          Threshold  `json:"thresholds" yaml:"thresholds"`
 	DefaultView         string     `json:"defaultView" yaml:"defaultView"`
 	manualRefreshRate   float32
 	manualReadOnly      *bool
 	manualCommand       *string
-	manualScreenDumpDir *string
 	refreshRateWarned   bool
 	dir                 *data.Dir
 	activeContextName   string
@@ -73,12 +69,10 @@ func NewK9s(conn client.Connection, ks data.KubeSettings) *K9s {
 		GPUVendors:         make(gpuVendors),
 		MaxConnRetry:       defaultMaxConnRetry,
 		APIServerTimeout:   client.DefaultCallTimeoutDuration.String(),
-		ScreenDumpDir:      AppDumpsDir,
 		Logger:             NewLogger(),
 		Thresholds:         NewThreshold(),
 		PortForwardAddress: defaultPFAddress(),
 		ShellPod:           NewShellPod(),
-		ImageScans:         NewImageScans(),
 		dir:                data.NewDir(AppContextsDir),
 		conn:               conn,
 		ks:                 ks,
@@ -140,7 +134,6 @@ func (k *K9s) Merge(k1 *K9s) {
 
 	k.LiveViewAutoRefresh = k1.LiveViewAutoRefresh
 	k.DefaultView = k1.DefaultView
-	k.ScreenDumpDir = k1.ScreenDumpDir
 	k.RefreshRate = k1.RefreshRate
 	k.APIServerTimeout = k1.APIServerTimeout
 	k.MaxConnRetry = k1.MaxConnRetry
@@ -148,44 +141,12 @@ func (k *K9s) Merge(k1 *K9s) {
 	k.NoExitOnCtrlC = k1.NoExitOnCtrlC
 	k.PortForwardAddress = k1.PortForwardAddress
 	k.UI = k1.UI
-	k.SkipLatestRevCheck = k1.SkipLatestRevCheck
 	k.DisablePodCounting = k1.DisablePodCounting
 	k.ShellPod = k1.ShellPod
 	k.Logger = k1.Logger
-	k.ImageScans = k1.ImageScans
 	if k1.Thresholds != nil {
 		k.Thresholds = k1.Thresholds
 	}
-}
-
-// AppScreenDumpDir fetch screen dumps dir.
-func (k *K9s) AppScreenDumpDir() string {
-	d := k.ScreenDumpDir
-	if isStringSet(k.manualScreenDumpDir) {
-		d = *k.manualScreenDumpDir
-		k.ScreenDumpDir = d
-	}
-	if d == "" {
-		d = AppDumpsDir
-	}
-
-	return d
-}
-
-// ContextScreenDumpDir fetch context specific screen dumps dir.
-func (k *K9s) ContextScreenDumpDir() string {
-	return filepath.Join(k.AppScreenDumpDir(), k.contextPath())
-}
-
-func (k *K9s) contextPath() string {
-	if k.getActiveConfig() == nil {
-		return "na"
-	}
-
-	return data.SanitizeContextSubpath(
-		k.getActiveConfig().Context.GetClusterName(),
-		k.ActiveContextName(),
-	)
 }
 
 // Reset resets configuration and context.
@@ -338,7 +299,6 @@ func (k *K9s) Override(k9sFlags *Flags) {
 	k.UI.manualHeadless = k9sFlags.Headless
 	k.UI.manualLogoless = k9sFlags.Logoless
 	k.UI.manualCrumbsless = k9sFlags.Crumbsless
-	k.UI.manualSplashless = k9sFlags.Splashless
 	k.UI.manualInvert = k9sFlags.Invert
 	if k9sFlags.ReadOnly != nil && *k9sFlags.ReadOnly {
 		k.manualReadOnly = k9sFlags.ReadOnly
@@ -348,7 +308,6 @@ func (k *K9s) Override(k9sFlags *Flags) {
 		k.manualReadOnly = &falseVal
 	}
 	k.manualCommand = k9sFlags.Command
-	k.manualScreenDumpDir = k9sFlags.ScreenDumpDir
 }
 
 // IsHeadless returns headless setting.
@@ -376,15 +335,6 @@ func (k *K9s) IsCrumbsless() bool {
 	}
 
 	return k.UI.Crumbsless
-}
-
-// IsSplashless returns splashless setting.
-func (k *K9s) IsSplashless() bool {
-	if IsBoolSet(k.UI.manualSplashless) {
-		return true
-	}
-
-	return k.UI.Splashless
 }
 
 // IsInvert returns invert setting.

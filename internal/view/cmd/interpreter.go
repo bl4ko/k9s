@@ -165,11 +165,6 @@ func (c *Interpreter) GetLine() string {
 	return strings.TrimSpace(c.line)
 }
 
-// IsCowCmd returns true if cow cmd is detected.
-func (c *Interpreter) IsCowCmd() bool {
-	return c.cmd == cowCmd
-}
-
 // IsHelpCmd returns true if help cmd is detected.
 func (c *Interpreter) IsHelpCmd() bool {
 	return helpCmd.Has(c.cmd)
@@ -185,11 +180,6 @@ func (c *Interpreter) IsAliasCmd() bool {
 	return aliasCmd.Has(c.cmd)
 }
 
-// IsXrayCmd returns true if xray cmd is detected.
-func (c *Interpreter) IsXrayCmd() bool {
-	return xrayCmd.Has(c.cmd)
-}
-
 // IsContextCmd returns true if context cmd is detected.
 func (c *Interpreter) IsContextCmd() bool {
 	return contextCmd.Has(c.cmd)
@@ -198,11 +188,6 @@ func (c *Interpreter) IsContextCmd() bool {
 // IsNamespaceCmd returns true if ns cmd is detected.
 func (c *Interpreter) IsNamespaceCmd() bool {
 	return namespaceCmd.Has(c.cmd)
-}
-
-// IsDirCmd returns true if dir cmd is detected.
-func (c *Interpreter) IsDirCmd() bool {
-	return dirCmd.Has(c.cmd)
 }
 
 // IsRBACCmd returns true if rbac cmd is detected.
@@ -224,26 +209,6 @@ func (c *Interpreter) ResetContextArg() {
 	delete(c.args, contextFlag)
 }
 
-// DirArg returns the directory is present.
-func (c *Interpreter) DirArg() (string, bool) {
-	if !c.IsDirCmd() {
-		return "", false
-	}
-	d, ok := c.args[topicKey]
-
-	return d, ok && d != ""
-}
-
-// CowArg returns the cow message.
-func (c *Interpreter) CowArg() (string, bool) {
-	if !c.IsCowCmd() {
-		return "", false
-	}
-	m, ok := c.args[nsKey]
-
-	return m, ok && m != ""
-}
-
 // RBACArgs returns the subject and topic is any.
 func (c *Interpreter) RBACArgs() (subject, verb string, ok bool) {
 	if !c.IsRBACCmd() {
@@ -254,29 +219,6 @@ func (c *Interpreter) RBACArgs() (subject, verb string, ok bool) {
 		return
 	}
 	subject, verb, ok = tt[1], tt[2], true
-
-	return
-}
-
-// XrayArgs return the gvr and ns if any.
-func (c *Interpreter) XrayArgs() (cmd, namespace string, ok bool) {
-	if !c.IsXrayCmd() {
-		return
-	}
-	gvr, ok1 := c.args[topicKey]
-	if !ok1 {
-		return
-	}
-
-	ns, ok2 := c.args[nsKey]
-	switch {
-	case ok1 && ok2:
-		cmd, namespace, ok = gvr, ns, true
-	case ok1 && !ok2:
-		cmd, namespace, ok = gvr, "", true
-	default:
-		return
-	}
 
 	return
 }

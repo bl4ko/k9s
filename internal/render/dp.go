@@ -20,7 +20,6 @@ import (
 var defaultDPHeader = model1.Header{
 	model1.HeaderColumn{Name: colNamespace},
 	model1.HeaderColumn{Name: colName},
-	model1.HeaderColumn{Name: colVS, Attrs: model1.Attrs{VS: true}},
 	model1.HeaderColumn{Name: colReady, Attrs: model1.Attrs{Align: tview.AlignRight}},
 	model1.HeaderColumn{Name: "UP-TO-DATE", Attrs: model1.Attrs{Align: tview.AlignRight}},
 	model1.HeaderColumn{Name: "AVAILABLE", Attrs: model1.Attrs{Align: tview.AlignRight}},
@@ -92,7 +91,6 @@ func (d Deployment) defaultRow(raw *unstructured.Unstructured, r *model1.Row) er
 	r.Fields = model1.Fields{
 		dp.Namespace,
 		dp.Name,
-		computeVulScore(dp.Namespace, dp.Labels, &dp.Spec.Template.Spec),
 		strconv.Itoa(int(dp.Status.AvailableReplicas)) + "/" + strconv.Itoa(int(desired)),
 		strconv.Itoa(int(dp.Status.UpdatedReplicas)),
 		strconv.Itoa(int(dp.Status.AvailableReplicas)),

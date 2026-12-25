@@ -101,11 +101,9 @@ func (v *LiveView) InCmdMode() bool {
 	return v.cmdBuff.InCmdMode()
 }
 
-// ResourceFailed notifies when there is an issue.
 func (v *LiveView) ResourceFailed(err error) {
 	v.text.SetTextAlign(tview.AlignCenter)
-	x, _, w, _ := v.GetRect()
-	v.text.SetText(cowTalk(err.Error(), x+w))
+	v.text.SetText(fmt.Sprintf("[red::b]Error:[white::-] %s", tview.Escape(err.Error())))
 }
 
 // ResourceChanged notifies when the filter changes.
@@ -147,7 +145,6 @@ func (v *LiveView) bindKeys() {
 		tcell.KeyEnter:  ui.NewSharedKeyAction("Filter", v.filterCmd, false),
 		tcell.KeyEscape: ui.NewKeyAction("Back", v.resetCmd, false),
 		ui.KeyQ:         ui.NewKeyAction("Back", v.resetCmd, false),
-		tcell.KeyCtrlS:  ui.NewKeyAction("Save", v.saveCmd, false),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(v.app.Flash(), v.text), true),
 		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", v.toggleFullScreenCmd, true),
 		ui.KeyR:         ui.NewKeyAction("Toggle Auto-Refresh", v.toggleRefreshCmd, true),
@@ -372,17 +369,6 @@ func (v *LiveView) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
 	v.cmdBuff.SetActive(false)
 	v.cmdBuff.Reset()
 	v.updateTitle()
-
-	return nil
-}
-
-func (v *LiveView) saveCmd(*tcell.EventKey) *tcell.EventKey {
-	name := fmt.Sprintf("%s--%s", strings.Replace(v.model.GetPath(), "/", "-", 1), strings.ToLower(v.title))
-	if _, err := saveYAML(v.app.Config.K9s.ContextScreenDumpDir(), name, sanitizeEsc(v.text.GetText(true))); err != nil {
-		v.app.Flash().Err(err)
-	} else {
-		v.app.Flash().Infof("File %q saved successfully!", name)
-	}
 
 	return nil
 }

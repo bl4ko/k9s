@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"runtime/debug"
-	"strconv"
 	"strings"
 	"time"
 
@@ -35,7 +34,7 @@ const (
 var _ data.KubeSettings = (*client.Config)(nil)
 
 var (
-	version, commit, date, skipLatestRevCheck = "dev", "dev", client.NA, ""
+	version, commit, date = "dev", "dev", client.NA
 	k9sFlags                                  *config.Flags
 	k8sFlags                                  *genericclioptions.ConfigFlags
 
@@ -163,11 +162,6 @@ func loadConfiguration() (*config.Config, error) {
 		slog.Error("Fail to refine k9s config", slogs.Error, err)
 		errs = errors.Join(errs, err)
 	}
-	if skipLatestRevCheck != "" {
-		if b, err := strconv.ParseBool(skipLatestRevCheck); err == nil {
-			k9sCfg.K9s.SkipLatestRevCheck = b
-		}
-	}
 
 	// Try to access server version if that fail. Connectivity issue?
 	// Skip connectivity checks if no context is configured
@@ -246,12 +240,6 @@ func initK9sFlags() {
 		"Turn K9s crumbs off",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Splashless,
-		"splashless",
-		false,
-		"Turn K9s splash screen off",
-	)
-	rootCmd.Flags().BoolVar(
 		k9sFlags.Invert,
 		"invert",
 		false,
@@ -281,13 +269,6 @@ func initK9sFlags() {
 		false,
 		"Sets write mode by overriding the readOnly configuration setting",
 	)
-	rootCmd.Flags().StringVar(
-		k9sFlags.ScreenDumpDir,
-		"screen-dump-dir",
-		"",
-		"Sets a path to a dir for a screen dumps",
-	)
-	rootCmd.Flags()
 }
 
 func initK8sFlags() {

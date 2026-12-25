@@ -70,16 +70,6 @@ func (c *Config) ContextAliasesPath() string {
 	return AppContextAliasesFile(ct.GetClusterName(), c.K9s.activeContextName)
 }
 
-// ContextPluginsPath returns a context specific plugins file spec.
-func (c *Config) ContextPluginsPath() (string, error) {
-	ct, err := c.K9s.ActiveContext()
-	if err != nil {
-		return "", err
-	}
-
-	return AppContextPluginsFile(ct.GetClusterName(), c.K9s.activeContextName), nil
-}
-
 func setK8sTimeout(flags *genericclioptions.ConfigFlags, d time.Duration) {
 	v := d.String()
 	flags.Timeout = &v
@@ -139,11 +129,7 @@ func (c *Config) Refine(flags *genericclioptions.ConfigFlags, k9sFlags *Flags, c
 	if ns == "" {
 		ns = client.DefaultNamespace
 	}
-	if err := c.SetActiveNamespace(ns); err != nil {
-		return err
-	}
-
-	return data.EnsureDirPath(c.K9s.AppScreenDumpDir(), data.DefaultDirMod)
+	return c.SetActiveNamespace(ns)
 }
 
 // Reset resets the context to the new current context/cluster.

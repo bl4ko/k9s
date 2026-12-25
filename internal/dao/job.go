@@ -11,7 +11,6 @@ import (
 
 	"github.com/bl4ko/k9s/internal"
 	"github.com/bl4ko/k9s/internal/client"
-	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/slogs"
 	batchv1 "k8s.io/api/batch/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -23,22 +22,11 @@ var (
 	_ Accessor    = (*Job)(nil)
 	_ Nuker       = (*Job)(nil)
 	_ Loggable    = (*Job)(nil)
-	_ ImageLister = (*Deployment)(nil)
 )
 
 // Job represents a K8s job resource.
 type Job struct {
 	Resource
-}
-
-// ListImages lists container images.
-func (j *Job) ListImages(_ context.Context, fqn string) ([]string, error) {
-	job, err := j.GetInstance(fqn)
-	if err != nil {
-		return nil, err
-	}
-
-	return render.ExtractImages(&job.Spec.Template.Spec), nil
 }
 
 // List returns a collection of resources.

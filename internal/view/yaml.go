@@ -5,16 +5,10 @@ package view
 
 import (
 	"fmt"
-	"log/slog"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/bl4ko/k9s/internal/config"
-	"github.com/bl4ko/k9s/internal/config/data"
-	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/derailed/tview"
 )
 
@@ -67,35 +61,4 @@ func enableRegion(s string) string {
 	}
 
 	return s
-}
-
-func saveYAML(dir, name, raw string) (string, error) {
-	if err := ensureDir(dir); err != nil {
-		return "", err
-	}
-
-	fName := fmt.Sprintf("%s--%d.yaml", data.SanitizeFileName(name), time.Now().Unix())
-	fpath := filepath.Join(dir, fName)
-	mod := os.O_CREATE | os.O_WRONLY
-	file, err := os.OpenFile(fpath, mod, 0600)
-	if err != nil {
-		slog.Error("Unable to open YAML file",
-			slogs.Path, fpath,
-			slogs.Error, err,
-		)
-		return "", nil
-	}
-	defer func() {
-		if err := file.Close(); err != nil {
-			slog.Error("Closing yaml file failed",
-				slogs.Path, fpath,
-				slogs.Error, err,
-			)
-		}
-	}()
-	if _, err := file.WriteString(raw); err != nil {
-		return "", err
-	}
-
-	return fpath, nil
 }

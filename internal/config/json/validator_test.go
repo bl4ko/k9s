@@ -13,52 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestValidatePluginSnippet(t *testing.T) {
-	plugPath := "testdata/plugins/snippet.yaml"
-	bb, err := os.ReadFile(plugPath)
-	require.NoError(t, err)
-
-	p := json.NewValidator()
-	require.NoError(t, p.Validate(json.PluginSchema, bb), plugPath)
-}
-
-func TestValidatePlugins(t *testing.T) {
-	uu := map[string]struct {
-		path, schema string
-		err          string
-	}{
-		"cool": {
-			path:   "testdata/plugins/cool.yaml",
-			schema: json.PluginsSchema,
-		},
-		"toast": {
-			path:   "testdata/plugins/toast.yaml",
-			schema: json.PluginsSchema,
-			err:    "scopes is required\nshortCut is required",
-		},
-		"cool-snippet": {
-			path:   "testdata/plugins/snippet.yaml",
-			schema: json.PluginSchema,
-		},
-		"cool-snippets": {
-			path:   "testdata/plugins/snippets.yaml",
-			schema: json.PluginMultiSchema,
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			bb, err := os.ReadFile(u.path)
-			require.NoError(t, err)
-			v := json.NewValidator()
-			if err := v.Validate(u.schema, bb); err != nil {
-				assert.Equal(t, u.err, err.Error())
-			}
-		})
-	}
-}
-
 func TestValidateSkinDir(t *testing.T) {
 	skinDir := "../../../skins"
 	ee, err := os.ReadDir(skinDir)

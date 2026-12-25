@@ -20,7 +20,6 @@ import (
 var defaultJOBHeader = model1.Header{
 	model1.HeaderColumn{Name: colNamespace},
 	model1.HeaderColumn{Name: colName},
-	model1.HeaderColumn{Name: colVS, Attrs: model1.Attrs{VS: true}},
 	model1.HeaderColumn{Name: "COMPLETIONS"},
 	model1.HeaderColumn{Name: "DURATION", Attrs: model1.Attrs{Time: true}},
 	model1.HeaderColumn{Name: colSelector, Attrs: model1.Attrs{Wide: true}},
@@ -72,7 +71,6 @@ func (j Job) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
 	r.Fields = model1.Fields{
 		job.Namespace,
 		job.Name,
-		computeVulScore(job.Namespace, job.Labels, &job.Spec.Template.Spec),
 		ready,
 		toDuration(&job.Status),
 		jobSelector(&job.Spec),
