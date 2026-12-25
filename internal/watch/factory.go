@@ -7,13 +7,13 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/slogs"
-	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
@@ -156,27 +156,28 @@ func (f *Factory) waitForCacheSync(ns string) {
 	}
 
 	f.mx.RLock()
-	defer f.mx.RUnlock()
 	fac, ok := f.factories[ns]
+	f.mx.RUnlock()
 	if !ok {
 		return
 	}
 
-	// Hang for a sec for the cache to refresh if still not done bail out!
-	c := make(chan struct{})
-	go func(c chan struct{}) {
-		<-time.After(defaultWaitTime)
-		close(c)
-	}(c)
-	_ = fac.WaitForCacheSync(c)
+	ctx, cancel := context.WithTimeout(context.Background(), defaultWaitTime)
+	defer cancel()
+	_ = fac.WaitForCacheSync(ctx.Done())
 }
 
 // WaitForCacheSync waits for all factories to update their cache.
 func (f *Factory) WaitForCacheSync() {
-	for ns, fac := range f.factories {
-		m := fac.WaitForCacheSync(f.stopChan)
+	f.mx.RLock()
+	snapshot := maps.Clone(f.factories)
+	stopCh := f.stopChan
+	f.mx.RUnlock()
+
+	for ns, fac := range snapshot {
+		m := fac.WaitForCacheSync(stopCh)
 		for k, v := range m {
-			slog.Debug("CACHE `%q Loaded %t:%s",
+			slog.Debug("CACHE loaded",
 				slogs.Namespace, ns,
 				slogs.ResGrpVersion, v,
 				slogs.ResKind, k,
@@ -192,6 +193,9 @@ func (f *Factory) Client() client.Connection {
 
 // FactoryFor returns a factory for a given namespace.
 func (f *Factory) FactoryFor(ns string) di.DynamicSharedInformerFactory {
+	f.mx.RLock()
+	defer f.mx.RUnlock()
+
 	return f.factories[ns]
 }
 
@@ -316,19 +320,21 @@ func (f *Factory) AddForwarder(pf Forwarder) {
 
 // DeleteForwarder deletes portforward for a given container.
 func (f *Factory) DeleteForwarder(path string) {
+	f.mx.Lock()
 	count := f.forwarders.Kill(path)
+	f.mx.Unlock()
 	slog.Warn("Deleted portforward",
 		slogs.Count, count,
 		slogs.GVR, path,
 	)
 }
 
-// Forwarders returns all portforwards.
+// Forwarders returns a snapshot of all portforwards.
 func (f *Factory) Forwarders() Forwarders {
 	f.mx.RLock()
 	defer f.mx.RUnlock()
 
-	return f.forwarders
+	return maps.Clone(f.forwarders)
 }
 
 // ForwarderFor returns a portforward for a given container or nil if none exists.
@@ -341,32 +347,42 @@ func (f *Factory) ForwarderFor(path string) (Forwarder, bool) {
 	return fwd, ok
 }
 
-// ValidatePortForwards check if pods are still around for portforwards.
-// BOZO!! Review!!!
+// ValidatePortForwards stops and prunes portforwards whose target pod disappeared or restarted.
 func (f *Factory) ValidatePortForwards() {
-	for k, fwd := range f.forwarders {
+	snapshot := f.Forwarders()
+	var stale []string
+	for k, fwd := range snapshot {
 		tokens := strings.Split(k, ":")
 		if len(tokens) != 2 {
 			slog.Error("Invalid port-forward key", slogs.Key, k)
-			return
+			continue
 		}
 		paths := strings.Split(tokens[0], "|")
-		if len(paths) < 1 {
+		if len(paths) < 1 || paths[0] == "" {
 			slog.Error("Invalid port-forward path", slogs.Path, tokens[0])
+			continue
 		}
 		o, err := f.Get(client.PodGVR, paths[0], false, labels.Everything())
 		if err != nil {
 			fwd.Stop()
-			delete(f.forwarders, k)
+			stale = append(stale, k)
 			continue
 		}
-		var pod v1.Pod
-		if err := runtime.DefaultUnstructuredConverter.FromUnstructured(o.(*unstructured.Unstructured).Object, &pod); err != nil {
+		u, ok := o.(*unstructured.Unstructured)
+		if !ok {
 			continue
 		}
-		if pod.GetCreationTimestamp().Unix() > fwd.Age().Unix() {
+		if u.GetCreationTimestamp().Unix() > fwd.Age().Unix() {
 			fwd.Stop()
-			delete(f.forwarders, k)
+			stale = append(stale, k)
 		}
 	}
+	if len(stale) == 0 {
+		return
+	}
+	f.mx.Lock()
+	for _, k := range stale {
+		delete(f.forwarders, k)
+	}
+	f.mx.Unlock()
 }

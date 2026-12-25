@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"log/slog"
 	"sort"
+	"strings"
+
+	"github.com/fvbommel/sortorder"
 )
 
 type ReRangeFn func(int, RowEvent) bool
@@ -121,7 +124,7 @@ func (r *RowEvents) reindex() {
 }
 
 func (r *RowEvents) At(i int) (RowEvent, bool) {
-	if i < 0 || i > len(r.events) {
+	if i < 0 || i >= len(r.events) {
 		return RowEvent{}, false
 	}
 
@@ -266,28 +269,121 @@ func (r *RowEvents) FindIndex(id string) (int, bool) {
 // Sort rows based on column index and order. When isAge is true and every row
 // has a Row.Age timestamp, the AGE column is sorted by those timestamps.
 func (r *RowEvents) Sort(ns string, sortCol int, isDuration, numCol, isCapacity, isAge, asc bool) {
-	if sortCol == -1 || r == nil {
+	if sortCol == -1 || r == nil || len(r.events) <= 1 {
 		return
 	}
-	for i := range r.events {
-		if r.events[i].Row.Age.IsZero() {
-			isAge = false
-			break
+	if isAge {
+		for i := range r.events {
+			if r.events[i].Row.Age.IsZero() {
+				isAge = false
+				break
+			}
 		}
 	}
 
-	t := RowEventSorter{
-		NS:         ns,
-		Events:     r,
-		Index:      sortCol,
-		Asc:        asc,
-		IsNumber:   numCol,
-		IsDuration: isDuration,
-		IsCapacity: isCapacity,
-		IsAge:      isAge,
+	n := len(r.events)
+	switch {
+	case isAge:
+		sort.Slice(r.events, func(i, j int) bool {
+			r1, r2 := r.events[i].Row, r.events[j].Row
+			var less bool
+			if r1.Age.Equal(r2.Age) {
+				less = sortorder.NaturalLess(r1.ID, r2.ID)
+			} else {
+				less = r1.Age.After(r2.Age)
+			}
+			if asc {
+				return less
+			}
+			return !less
+		})
+	case isDuration, isCapacity:
+		keys := make([]int64, n)
+		if isDuration {
+			for i := range n {
+				keys[i] = durationToSeconds(r.events[i].Row.Fields[sortCol])
+			}
+		} else {
+			for i := range n {
+				keys[i] = capacityToNumber(r.events[i].Row.Fields[sortCol])
+			}
+		}
+		sort.Sort(&int64KeySorter{events: r.events, keys: keys, asc: asc})
+	case numCol:
+		keys := make([]string, n)
+		for i := range n {
+			s := r.events[i].Row.Fields[sortCol]
+			if strings.IndexByte(s, ',') >= 0 {
+				s = strings.ReplaceAll(s, ",", "")
+			}
+			keys[i] = s
+		}
+		sort.Sort(&strKeySorter{events: r.events, keys: keys, asc: asc})
+	default:
+		sort.Slice(r.events, func(i, j int) bool {
+			r1, r2 := r.events[i].Row, r.events[j].Row
+			v1, v2 := r1.Fields[sortCol], r2.Fields[sortCol]
+			var less bool
+			if v1 == v2 {
+				less = sortorder.NaturalLess(r1.ID, r2.ID)
+			} else {
+				less = sortorder.NaturalLess(v1, v2)
+			}
+			if asc {
+				return less
+			}
+			return !less
+		})
 	}
-	sort.Sort(t)
 	r.reindex()
+}
+
+type int64KeySorter struct {
+	events []RowEvent
+	keys   []int64
+	asc    bool
+}
+
+func (s *int64KeySorter) Len() int { return len(s.events) }
+func (s *int64KeySorter) Swap(i, j int) {
+	s.events[i], s.events[j] = s.events[j], s.events[i]
+	s.keys[i], s.keys[j] = s.keys[j], s.keys[i]
+}
+func (s *int64KeySorter) Less(i, j int) bool {
+	var less bool
+	if s.keys[i] == s.keys[j] {
+		less = sortorder.NaturalLess(s.events[i].Row.ID, s.events[j].Row.ID)
+	} else {
+		less = s.keys[i] < s.keys[j]
+	}
+	if s.asc {
+		return less
+	}
+	return !less
+}
+
+type strKeySorter struct {
+	events []RowEvent
+	keys   []string
+	asc    bool
+}
+
+func (s *strKeySorter) Len() int { return len(s.events) }
+func (s *strKeySorter) Swap(i, j int) {
+	s.events[i], s.events[j] = s.events[j], s.events[i]
+	s.keys[i], s.keys[j] = s.keys[j], s.keys[i]
+}
+func (s *strKeySorter) Less(i, j int) bool {
+	var less bool
+	if s.keys[i] == s.keys[j] {
+		less = sortorder.NaturalLess(s.events[i].Row.ID, s.events[j].Row.ID)
+	} else {
+		less = sortorder.NaturalLess(s.keys[i], s.keys[j])
+	}
+	if s.asc {
+		return less
+	}
+	return !less
 }
 
 // For debugging...

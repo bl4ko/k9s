@@ -468,12 +468,13 @@ func (t *Table) shouldExcludeColumn(h model1.HeaderColumn) bool {
 }
 
 func (t *Table) UpdateUI(cdata, data *model1.TableData) {
-	t.Clear()
-	t.refreshHeaders(cdata)
+	oldRows, oldCols := t.GetRowCount(), t.GetColumnCount()
+	newCols := t.refreshHeaders(cdata)
 	cdata.Sort(t.getSortCol())
 
 	pads := make(MaxyPad, cdata.HeaderCount())
 	ComputeMaxColumns(pads, t.getSortCol().Name, cdata)
+	rowCount := 0
 	cdata.RowsRange(func(row int, re model1.RowEvent) bool {
 		ore, ok := data.FindRow(re.Row.ID)
 		if !ok {
@@ -481,9 +482,18 @@ func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 			return true
 		}
 		t.buildRow(row+1, &re, &ore, cdata.Header(), pads)
+		rowCount = row + 1
 
 		return true
 	})
+
+	newRows := rowCount + 1
+	for r := oldRows - 1; r >= newRows; r-- {
+		t.RemoveRow(r)
+	}
+	for c := oldCols - 1; c >= newCols; c-- {
+		t.RemoveColumn(c)
+	}
 
 	t.updateSelection(true)
 	t.UpdateTitle()
@@ -496,8 +506,13 @@ func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads 
 	}
 
 	marked := t.IsMarked(re.Row.ID)
-	var col int
 	ns := t.GetModel().GetNamespace()
+	fgColor := color(ns, h, re)
+	if marked {
+		fgColor = t.styles.Table().MarkColor.Color()
+	}
+
+	var col int
 	for c, field := range re.Row.Fields {
 		if c >= len(h) {
 			slog.Error("Field/header overflow detected. Check your mappings!",
@@ -529,18 +544,21 @@ func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads 
 			field = formatCell(field, pads[c])
 		}
 
-		cell := tview.NewTableCell(field)
-		cell.SetExpansion(1)
-		cell.SetAlign(h[c].Align)
-		fgColor := color(ns, h, re)
-		cell.SetTextColor(fgColor)
-		if marked {
-			cell.SetTextColor(t.styles.Table().MarkColor.Color())
+		cell := t.GetCell(r, col)
+		if cell == nil || cell.Text == "" && cell.Reference == nil && cell.Expansion == 0 {
+			cell = tview.NewTableCell(field)
+			cell.SetExpansion(1)
+			t.SetCell(r, col, cell)
+		} else {
+			cell.SetText(field)
+			cell.SetAttributes(0)
+			cell.SetReference(nil)
 		}
+		cell.SetAlign(h[c].Align)
+		cell.SetTextColor(fgColor)
 		if col == 0 {
 			cell.SetReference(re.Row.ID)
 		}
-		t.SetCell(r, col, cell)
 		col++
 	}
 }
@@ -627,9 +645,9 @@ func (t *Table) AddHeaderCell(col int, h model1.HeaderColumn) {
 }
 
 // refreshHeaders updates only the header row cells without rebuilding the entire table.
-func (t *Table) refreshHeaders(data *model1.TableData) {
+func (t *Table) refreshHeaders(data *model1.TableData) int {
 	if data == nil || data.HeaderCount() == 0 {
-		return
+		return 0
 	}
 	fg := t.styles.Table().Header.FgColor.Color()
 	bg := t.styles.Table().Header.BgColor.Color()
@@ -644,6 +662,7 @@ func (t *Table) refreshHeaders(data *model1.TableData) {
 		c.SetTextColor(fg)
 		col++
 	}
+	return col
 }
 
 func (t *Table) filtered(data *model1.TableData) *model1.TableData {

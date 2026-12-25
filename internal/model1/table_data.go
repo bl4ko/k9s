@@ -164,6 +164,32 @@ func (t *TableData) Filter(f FilterOpts) *TableData {
 	return td
 }
 
+var (
+	rxFilterMu    sync.RWMutex
+	rxFilterKey   string
+	rxFilterCache *regexp.Regexp
+)
+
+func compileFilterRX(q string) (*regexp.Regexp, error) {
+	rxFilterMu.RLock()
+	if rxFilterCache != nil && rxFilterKey == q {
+		rx := rxFilterCache
+		rxFilterMu.RUnlock()
+		return rx, nil
+	}
+	rxFilterMu.RUnlock()
+
+	rx, err := regexp.Compile(`(?i)(` + q + `)`)
+	if err != nil {
+		return nil, fmt.Errorf("invalid rx filter %q: %w", q, err)
+	}
+	rxFilterMu.Lock()
+	rxFilterKey = q
+	rxFilterCache = rx
+	rxFilterMu.Unlock()
+	return rx, nil
+}
+
 func (t *TableData) rxFilter(q string, inverse bool) (*RowEvents, error) {
 	if strings.Contains(q, " ") {
 		return t.rowEvents, nil
@@ -172,22 +198,32 @@ func (t *TableData) rxFilter(q string, inverse bool) (*RowEvents, error) {
 	if inverse {
 		q = q[1:]
 	}
-	rx, err := regexp.Compile(`(?i)(` + q + `)`)
+	rx, err := compileFilterRX(q)
 	if err != nil {
-		return nil, fmt.Errorf("invalid rx filter %q: %w", q, err)
+		return nil, err
 	}
 
 	vidx := t.header.FilterColIndices(t.namespace, true)
-	rr := NewRowEvents(t.RowCount() / 2)
-	t.rowEvents.Range(func(_ int, re RowEvent) bool {
-		ff := make([]string, 0, len(re.Row.Fields))
-		for idx, r := range re.Row.Fields {
-			if !vidx.Has(idx) {
-				continue
-			}
-			ff = append(ff, r)
+	cols := make([]int, 0, len(t.header))
+	for i := range t.header {
+		if vidx.Has(i) {
+			cols = append(cols, i)
 		}
-		match := rx.MatchString(strings.Join(ff, spacer))
+	}
+	rr := NewRowEvents(t.RowCount() / 2)
+	buf := make([]byte, 0, 256)
+	t.rowEvents.Range(func(_ int, re RowEvent) bool {
+		buf = buf[:0]
+		for j, idx := range cols {
+			if idx >= len(re.Row.Fields) {
+				break
+			}
+			if j > 0 {
+				buf = append(buf, ' ')
+			}
+			buf = append(buf, re.Row.Fields[idx]...)
+		}
+		match := rx.Match(buf)
 		if (inverse && !match) || (!inverse && match) {
 			rr.Add(&re)
 		}

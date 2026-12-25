@@ -404,16 +404,6 @@ func (a *App) refreshCluster(context.Context) error {
 		return fmt.Errorf("conn check failed (%d/%d)", count, maxConnRetry)
 	}
 
-	// Reload alias
-	go func() {
-		if err := a.command.Reset(a.Config.ContextAliasesPath(), false); err != nil {
-			slog.Warn("Command reset failed", slogs.Error, err)
-			a.QueueUpdateDraw(func() {
-				a.Logo().Warn("Aliases load failed!")
-			})
-		}
-	}()
-	// Update cluster info
 	a.clusterModel.Refresh()
 
 	return nil

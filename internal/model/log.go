@@ -200,10 +200,11 @@ func (l *Log) ClearFilter() {
 func (l *Log) Filter(q string) {
 	l.mx.Lock()
 	l.filter = q
+	showTS := l.logOptions.ShowTimestamp
 	l.mx.Unlock()
 
 	l.fireLogCleared()
-	l.fireLogBuffChanged(0)
+	l.emitLogBuffChanged(0, q, showTS)
 }
 
 func (l *Log) cancel() {
@@ -264,21 +265,31 @@ func (l *Log) Append(line *dao.LogItem) {
 // Notify fires of notifications to the listeners.
 func (l *Log) Notify() {
 	l.mx.Lock()
-	defer l.mx.Unlock()
-
-	if l.lastSent < l.lines.Len() {
-		l.fireLogBuffChanged(l.lastSent)
-		l.lastSent = l.lines.Len()
+	if l.lastSent >= l.lines.Len() {
+		l.mx.Unlock()
+		return
 	}
+	idx := l.lastSent
+	l.lastSent = l.lines.Len()
+	filter := l.filter
+	showTS := l.logOptions.ShowTimestamp
+	l.mx.Unlock()
+
+	l.emitLogBuffChanged(idx, filter, showTS)
 }
 
 // ToggleAllContainers toggles to show all containers logs.
 func (l *Log) ToggleAllContainers(ctx context.Context) {
+	l.mx.Lock()
 	l.logOptions.ToggleAllContainers()
+	l.mx.Unlock()
 	l.Restart(ctx)
 }
 
 func (l *Log) updateLogs(ctx context.Context, c dao.LogChan) {
+	timer := time.NewTimer(l.flushTimeout)
+	defer timer.Stop()
+
 	for {
 		select {
 		case item, ok := <-c:
@@ -292,15 +303,15 @@ func (l *Log) updateLogs(ctx context.Context, c dao.LogChan) {
 				return
 			}
 			l.Append(item)
-			var overflow bool
 			l.mx.RLock()
-			overflow = int64(l.lines.Len()-l.lastSent) > l.logOptions.Lines
+			overflow := int64(l.lines.Len()-l.lastSent) > l.logOptions.Lines
 			l.mx.RUnlock()
 			if overflow {
 				l.Notify()
 			}
-		case <-time.After(l.flushTimeout):
+		case <-timer.C:
 			l.Notify()
+			timer.Reset(l.flushTimeout)
 		case <-ctx.Done():
 			return
 		}
@@ -333,46 +344,34 @@ func (l *Log) RemoveListener(listener LogsListener) {
 	}
 }
 
-func (l *Log) applyFilter(index int, q string) ([][]byte, error) {
-	if q == "" {
-		return nil, nil
-	}
-	matches, indices, err := l.lines.Filter(index, q, l.logOptions.ShowTimestamp)
-	if err != nil {
-		return nil, err
-	}
-
-	// No filter!
-	if matches == nil {
-		ll := make([][]byte, l.lines.Len())
-		l.lines.Render(index, l.logOptions.ShowTimestamp, ll)
-		return ll, nil
-	}
-	// Blank filter
-	if len(matches) == 0 {
-		return nil, nil
-	}
-	filtered := make([][]byte, 0, len(matches))
-	ll := make([][]byte, l.lines.Len())
-	l.lines.Lines(index, l.logOptions.ShowTimestamp, ll)
-	for i, idx := range matches {
-		filtered = append(filtered, color.Highlight(ll[idx], indices[i], 209))
-	}
-
-	return filtered, nil
-}
-
-func (l *Log) fireLogBuffChanged(index int) {
-	ll := make([][]byte, l.lines.Len()-index)
-	if l.filter == "" {
-		l.lines.Render(index, l.logOptions.ShowTimestamp, ll)
+func (l *Log) emitLogBuffChanged(index int, filter string, showTS bool) {
+	var ll [][]byte
+	if filter == "" {
+		n := l.lines.Len() - index
+		if n <= 0 {
+			return
+		}
+		ll = make([][]byte, n)
+		l.lines.Render(index, showTS, ll)
 	} else {
-		ff, err := l.applyFilter(index, l.filter)
+		rawLines, indices, matched, err := l.lines.FilterLines(index, filter, showTS)
 		if err != nil {
 			l.fireLogError(err)
 			return
 		}
-		ll = ff
+		if !matched {
+			n := l.lines.Len() - index
+			if n <= 0 {
+				return
+			}
+			ll = make([][]byte, n)
+			l.lines.Render(index, showTS, ll)
+		} else {
+			ll = make([][]byte, 0, len(rawLines))
+			for i, line := range rawLines {
+				ll = append(ll, color.Highlight(line, indices[i], 209))
+			}
+		}
 	}
 
 	if len(ll) > 0 {
@@ -380,36 +379,40 @@ func (l *Log) fireLogBuffChanged(index int) {
 	}
 }
 
+func (l *Log) snapshotListeners() []LogsListener {
+	l.mx.RLock()
+	ll := make([]LogsListener, len(l.listeners))
+	copy(ll, l.listeners)
+	l.mx.RUnlock()
+	return ll
+}
+
 func (l *Log) fireLogResume() {
-	for _, lis := range l.listeners {
+	for _, lis := range l.snapshotListeners() {
 		lis.LogResume()
 	}
 }
 
 func (l *Log) fireCanceled() {
-	for _, lis := range l.listeners {
+	for _, lis := range l.snapshotListeners() {
 		lis.LogCanceled()
 	}
 }
 
 func (l *Log) fireLogError(err error) {
-	for _, lis := range l.listeners {
+	for _, lis := range l.snapshotListeners() {
 		lis.LogFailed(err)
 	}
 }
 
 func (l *Log) fireLogChanged(lines [][]byte) {
-	for _, lis := range l.listeners {
+	for _, lis := range l.snapshotListeners() {
 		lis.LogChanged(lines)
 	}
 }
 
 func (l *Log) fireLogCleared() {
-	var ll []LogsListener
-	l.mx.RLock()
-	ll = l.listeners
-	l.mx.RUnlock()
-	for _, lis := range ll {
+	for _, lis := range l.snapshotListeners() {
 		lis.LogCleared()
 	}
 }

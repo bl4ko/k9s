@@ -5,7 +5,6 @@ package dao
 
 import (
 	"bytes"
-	"fmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -27,83 +26,136 @@ var podPalette = []string{
 	"aqua",
 }
 
-// LogItems represents a collection of log items.
+// LogItems is a ring-buffered collection of log items.
 type LogItems struct {
 	items     []*LogItem
+	head      int
+	count     int
 	podColors podColors
+	rxPattern string
+	rxCache   *regexp.Regexp
 	mx        sync.RWMutex
 }
 
-// NewLogItems returns a new instance.
 func NewLogItems() *LogItems {
 	return &LogItems{
 		podColors: make(map[string]string),
 	}
 }
 
-// Items returns the log items.
+func (l *LogItems) at(i int) *LogItem {
+	return l.items[(l.head+i)%len(l.items)]
+}
+
 func (l *LogItems) Items() []*LogItem {
 	l.mx.RLock()
 	defer l.mx.RUnlock()
 
-	return l.items
+	out := make([]*LogItem, l.count)
+	for i := range l.count {
+		out[i] = l.at(i)
+	}
+	return out
 }
 
-// Len returns the items length.
 func (l *LogItems) Len() int {
 	l.mx.RLock()
 	defer l.mx.RUnlock()
 
-	return len(l.items)
+	return l.count
 }
 
-// Clear removes all items.
 func (l *LogItems) Clear() {
 	l.mx.Lock()
 	defer l.mx.Unlock()
 
+	clear(l.items)
 	l.items = l.items[:0]
-	for k := range l.podColors {
-		delete(l.podColors, k)
-	}
+	l.head = 0
+	l.count = 0
+	clear(l.podColors)
 }
 
-// Shift scrolls the lines by one.
+// Shift overwrites the oldest entry in O(1) without leaking evicted pointers or reallocating.
 func (l *LogItems) Shift(i *LogItem) {
 	l.mx.Lock()
 	defer l.mx.Unlock()
 
-	l.items = append(l.items[1:], i)
+	if l.count == 0 {
+		l.items = append(l.items[:0], i)
+		l.head = 0
+		l.count = 1
+		return
+	}
+	l.items[l.head] = i
+	l.head++
+	if l.head == l.count {
+		l.head = 0
+	}
 }
 
-// Subset return a subset of logitems.
 func (l *LogItems) Subset(index int) *LogItems {
 	l.mx.RLock()
 	defer l.mx.RUnlock()
 
+	if index >= l.count {
+		return NewLogItems()
+	}
+	n := l.count - index
+	out := make([]*LogItem, n)
+	for i := range n {
+		out[i] = l.at(index + i)
+	}
 	return &LogItems{
-		items:     l.items[index:],
+		items:     out,
+		count:     n,
 		podColors: l.podColors,
 	}
 }
 
-// Merge merges two logitems list.
 func (l *LogItems) Merge(n *LogItems) {
+	n.mx.RLock()
+	incoming := make([]*LogItem, n.count)
+	for i := range n.count {
+		incoming[i] = n.at(i)
+	}
+	colors := make(map[string]string, len(n.podColors))
+	for k, v := range n.podColors {
+		colors[k] = v
+	}
+	n.mx.RUnlock()
+
 	l.mx.Lock()
 	defer l.mx.Unlock()
 
-	l.items = append(l.items, n.items...)
-	for k, v := range n.podColors {
+	l.linearize()
+	l.items = append(l.items, incoming...)
+	l.count = len(l.items)
+	for k, v := range colors {
 		l.podColors[k] = v
 	}
 }
 
-// Add augments the items.
 func (l *LogItems) Add(ii ...*LogItem) {
 	l.mx.Lock()
 	defer l.mx.Unlock()
 
+	if l.head != 0 {
+		l.linearize()
+	}
 	l.items = append(l.items, ii...)
+	l.count = len(l.items)
+}
+
+func (l *LogItems) linearize() {
+	if l.head == 0 || l.count == 0 {
+		return
+	}
+	ordered := make([]*LogItem, l.count)
+	n := copy(ordered, l.items[l.head:l.count])
+	copy(ordered[n:], l.items[:l.head])
+	l.items = ordered
+	l.head = 0
 }
 
 func (l *LogItems) podColorFor(id string) string {
@@ -115,56 +167,79 @@ func (l *LogItems) podColorFor(id string) string {
 	for i, r := range id {
 		idx += i * int(r)
 	}
-	l.podColors[id] = podPalette[idx%len(podPalette)]
-
-	return l.podColors[id]
+	c := podPalette[idx%len(podPalette)]
+	l.podColors[id] = c
+	return c
 }
 
-// Lines returns a collection of log lines.
+func (l *LogItems) renderUnlocked(index int, showTime bool, ll [][]byte) {
+	if index >= l.count {
+		return
+	}
+	n := l.count - index
+	if n > len(ll) {
+		n = len(ll)
+	}
+	var bb bytes.Buffer
+	for i := range n {
+		item := l.at(index + i)
+		bb.Reset()
+		if bb.Cap() < item.Size() {
+			bb.Grow(item.Size())
+		}
+		item.Render(l.podColorFor(item.ID()), showTime, &bb)
+		line := make([]byte, bb.Len())
+		copy(line, bb.Bytes())
+		ll[i] = line
+	}
+}
+
 func (l *LogItems) Lines(index int, showTime bool, ll [][]byte) {
 	l.mx.Lock()
 	defer l.mx.Unlock()
 
-	for i, item := range l.items[index:] {
-		bb := bytes.NewBuffer(make([]byte, 0, item.Size()))
-		item.Render(l.podColorFor(item.ID()), showTime, bb)
-		ll[i] = bb.Bytes()
-	}
+	l.renderUnlocked(index, showTime, ll)
 }
 
-// StrLines returns a collection of log lines.
 func (l *LogItems) StrLines(index int, showTime bool) []string {
 	l.mx.Lock()
 	defer l.mx.Unlock()
 
-	ll := make([]string, len(l.items[index:]))
-	for i, item := range l.items[index:] {
-		bb := bytes.NewBuffer(make([]byte, 0, item.Size()))
-		item.Render(l.podColorFor(item.ID()), showTime, bb)
+	if index >= l.count {
+		return nil
+	}
+	n := l.count - index
+	ll := make([]string, n)
+	var bb bytes.Buffer
+	for i := range n {
+		item := l.at(index + i)
+		bb.Reset()
+		item.Render(l.podColorFor(item.ID()), showTime, &bb)
 		ll[i] = bb.String()
 	}
-
 	return ll
 }
 
-// Render returns logs as a collection of strings.
 func (l *LogItems) Render(index int, showTime bool, ll [][]byte) {
-	for i, item := range l.items[index:] {
-		bb := bytes.NewBuffer(make([]byte, 0, item.Size()))
-		item.Render(l.podColorFor(item.ID()), showTime, bb)
-		ll[i] = bb.Bytes()
-	}
+	l.mx.Lock()
+	defer l.mx.Unlock()
+
+	l.renderUnlocked(index, showTime, ll)
 }
 
-// DumpDebug for debugging.
-func (l *LogItems) DumpDebug(m string) {
-	fmt.Println(m + strings.Repeat("-", 50))
-	for i, line := range l.items {
-		fmt.Println(i, string(line.Bytes))
+func (l *LogItems) compiledRX(pattern string) (*regexp.Regexp, error) {
+	if l.rxCache != nil && l.rxPattern == pattern {
+		return l.rxCache, nil
 	}
+	rx, err := regexp.Compile(pattern)
+	if err != nil {
+		return nil, err
+	}
+	l.rxPattern = pattern
+	l.rxCache = rx
+	return rx, nil
 }
 
-// Filter filters out log items based on given filter.
 func (l *LogItems) Filter(index int, q string, showTime bool) (matches []int, indices [][]int, err error) {
 	if q == "" {
 		return
@@ -173,23 +248,35 @@ func (l *LogItems) Filter(index int, q string, showTime bool) (matches []int, in
 		matches, indices = l.fuzzyFilter(index, f, showTime)
 		return
 	}
-	matches, indices, err = l.filterLogs(index, q, showTime)
-	if err != nil {
-		return
-	}
+	return l.filterLogs(index, q, showTime)
+}
 
-	return matches, indices, nil
+func (l *LogItems) FilterLines(index int, q string, showTime bool) (lines [][]byte, indices [][]int, matched bool, err error) {
+	if q == "" {
+		return nil, nil, false, nil
+	}
+	if f, ok := internal.IsFuzzySelector(q); ok {
+		strLines := l.StrLines(index, showTime)
+		mm := fuzzy.Find(strings.TrimSpace(f), strLines)
+		out := make([][]byte, 0, len(mm))
+		idx := make([][]int, 0, len(mm))
+		for _, m := range mm {
+			out = append(out, []byte(strLines[m.Index]))
+			idx = append(idx, m.MatchedIndexes)
+		}
+		return out, idx, true, nil
+	}
+	return l.filterLogLines(index, q, showTime)
 }
 
 func (l *LogItems) fuzzyFilter(index int, q string, showTime bool) (matches []int, indices [][]int) {
 	q = strings.TrimSpace(q)
-	matches, indices = make([]int, 0, len(l.items)), make([][]int, 0, len(l.items))
 	mm := fuzzy.Find(q, l.StrLines(index, showTime))
+	matches, indices = make([]int, 0, len(mm)), make([][]int, 0, len(mm))
 	for _, m := range mm {
 		matches = append(matches, m.Index)
 		indices = append(indices, m.MatchedIndexes)
 	}
-
 	return matches, indices
 }
 
@@ -199,30 +286,87 @@ func (l *LogItems) filterLogs(index int, q string, showTime bool) (matches []int
 		invert = true
 		q = q[1:]
 	}
-	rx, err := regexp.Compile(`(?i)` + q)
+
+	l.mx.Lock()
+	defer l.mx.Unlock()
+
+	rx, err := l.compiledRX(`(?i)` + q)
 	if err != nil {
 		return nil, nil, err
 	}
-	matches, indices = make([]int, 0, len(l.items)), make([][]int, 0, len(l.items))
-	ll := make([][]byte, len(l.items[index:]))
-	l.Lines(index, showTime, ll)
-	for i, line := range ll {
-		locs := rx.FindAllIndex(line, -1)
-		if locs != nil && invert {
-			continue
-		}
-		if locs == nil && !invert {
+	if index >= l.count {
+		return nil, nil, nil
+	}
+	n := l.count - index
+	matches = make([]int, 0, n/4+1)
+	indices = make([][]int, 0, n/4+1)
+	var bb bytes.Buffer
+	for i := range n {
+		item := l.at(index + i)
+		bb.Reset()
+		item.Render(l.podColorFor(item.ID()), showTime, &bb)
+		locs := rx.FindAllIndex(bb.Bytes(), -1)
+		if (locs != nil) == invert {
 			continue
 		}
 		matches = append(matches, i)
-		ii := make([]int, 0, 10)
-		for _, loc := range locs {
-			for j := loc[0]; j < loc[1]; j++ {
-				ii = append(ii, j)
+		var ii []int
+		if len(locs) > 0 {
+			ii = make([]int, 0, locs[len(locs)-1][1]-locs[0][0])
+			for _, loc := range locs {
+				for j := loc[0]; j < loc[1]; j++ {
+					ii = append(ii, j)
+				}
 			}
 		}
 		indices = append(indices, ii)
 	}
-
 	return matches, indices, nil
+}
+
+func (l *LogItems) filterLogLines(index int, q string, showTime bool) (lines [][]byte, indices [][]int, matched bool, err error) {
+	var invert bool
+	if internal.IsInverseSelector(q) {
+		invert = true
+		q = q[1:]
+	}
+
+	l.mx.Lock()
+	defer l.mx.Unlock()
+
+	rx, err := l.compiledRX(`(?i)` + q)
+	if err != nil {
+		return nil, nil, false, err
+	}
+	if index >= l.count {
+		return nil, nil, true, nil
+	}
+	n := l.count - index
+	lines = make([][]byte, 0, n/4+1)
+	indices = make([][]int, 0, n/4+1)
+	var bb bytes.Buffer
+	for i := range n {
+		item := l.at(index + i)
+		bb.Reset()
+		item.Render(l.podColorFor(item.ID()), showTime, &bb)
+		raw := bb.Bytes()
+		locs := rx.FindAllIndex(raw, -1)
+		if (locs != nil) == invert {
+			continue
+		}
+		cp := make([]byte, len(raw))
+		copy(cp, raw)
+		lines = append(lines, cp)
+		var ii []int
+		if len(locs) > 0 {
+			ii = make([]int, 0, locs[len(locs)-1][1]-locs[0][0])
+			for _, loc := range locs {
+				for j := loc[0]; j < loc[1]; j++ {
+					ii = append(ii, j)
+				}
+			}
+		}
+		indices = append(indices, ii)
+	}
+	return lines, indices, true, nil
 }

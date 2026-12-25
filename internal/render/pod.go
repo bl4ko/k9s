@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/config"
@@ -22,6 +23,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/sets"
 	mv1beta1 "k8s.io/metrics/pkg/apis/metrics/v1beta1"
 )
@@ -78,16 +80,62 @@ var defaultPodHeader = model1.Header{
 	model1.HeaderColumn{Name: colAge, Attrs: model1.Attrs{Time: true}},
 }
 
+const podCacheMax = 4096
+
+type cachedPod struct {
+	rv     string
+	spec   *v1.PodSpec
+	status *v1.PodStatus
+}
+
 // Pod renders a K8s Pod to screen.
 type Pod struct {
 	*Base
+
+	cacheMu sync.RWMutex
+	cache   map[types.UID]cachedPod
 }
 
 // NewPod returns a new instance.
 func NewPod() *Pod {
 	return &Pod{
-		Base: new(Base),
+		Base:  new(Base),
+		cache: make(map[types.UID]cachedPod, 128),
 	}
+}
+
+func (p *Pod) decodeSpecStatus(raw *unstructured.Unstructured) (*v1.PodSpec, *v1.PodStatus, error) {
+	uid, rv := raw.GetUID(), raw.GetResourceVersion()
+	if p.cache != nil && uid != "" && rv != "" {
+		p.cacheMu.RLock()
+		entry, ok := p.cache[uid]
+		p.cacheMu.RUnlock()
+		if ok && entry.rv == rv {
+			return entry.spec, entry.status, nil
+		}
+	}
+
+	stMap, _ := raw.Object["status"].(map[string]any)
+	spMap, _ := raw.Object["spec"].(map[string]any)
+	st := new(v1.PodStatus)
+	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(stMap, st); err != nil {
+		return nil, nil, err
+	}
+	spec := new(v1.PodSpec)
+	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(spMap, spec); err != nil {
+		return nil, nil, err
+	}
+
+	if p.cache != nil && uid != "" && rv != "" {
+		p.cacheMu.Lock()
+		if len(p.cache) >= podCacheMax {
+			clear(p.cache)
+		}
+		p.cache[uid] = cachedPod{rv: rv, spec: spec, status: st}
+		p.cacheMu.Unlock()
+	}
+
+	return spec, st, nil
 }
 
 // ColorerFunc colors a resource row.
@@ -145,12 +193,8 @@ func (p *Pod) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (p *Pod) defaultRow(pwm *PodWithMetrics, row *model1.Row) error {
-	var st v1.PodStatus
-	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(pwm.Raw.Object["status"].(map[string]any), &st); err != nil {
-		return err
-	}
-	spec := new(v1.PodSpec)
-	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(pwm.Raw.Object["spec"].(map[string]any), spec); err != nil {
+	spec, st, err := p.decodeSpecStatus(pwm.Raw)
+	if err != nil {
 		return err
 	}
 
@@ -160,7 +204,7 @@ func (p *Pod) defaultRow(pwm *PodWithMetrics, row *model1.Row) error {
 	iReady, iTotal, iRestarts := p.initContainerStats(spec.InitContainers, st.InitContainerStatuses)
 	cReady += iReady
 	allCounts := len(spec.Containers) + iTotal
-	rgr, rgt := p.readinessGateStats(spec, &st)
+	rgr, rgt := p.readinessGateStats(spec, st)
 	ready := hasPodReadyCondition(st.Conditions)
 
 	var ccmx []mv1beta1.ContainerMetrics
@@ -168,7 +212,7 @@ func (p *Pod) defaultRow(pwm *PodWithMetrics, row *model1.Row) error {
 		ccmx = pwm.MX.Containers
 	}
 	c, r := gatherPodMX(spec, ccmx)
-	phase := p.Phase(dt, spec, &st)
+	phase := p.Phase(dt, spec, st)
 
 	ns, n := pwm.Raw.GetNamespace(), pwm.Raw.GetName()
 
@@ -194,7 +238,7 @@ func (p *Pod) defaultRow(pwm *PodWithMetrics, row *model1.Row) error {
 		na(PodNodeName(spec)),
 		na(spec.ServiceAccountName),
 		asNominated(st.NominatedNodeName),
-		asReadinessGate(spec, &st),
+		asReadinessGate(spec, st),
 		p.mapQOS(st.QOSClass),
 		mapToStr(pwm.Raw.GetLabels()),
 		AsStatus(p.diagnose(phase, cReady, allCounts, ready, rgr, rgt)),
@@ -212,18 +256,13 @@ func (p *Pod) Healthy(_ context.Context, o any) error {
 		slog.Error("Expected *PodWithMetrics", slogs.Type, fmt.Sprintf("%T", o))
 		return nil
 	}
-	var st v1.PodStatus
-	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(pwm.Raw.Object["status"].(map[string]any), &st); err != nil {
-		slog.Error("Failed to convert unstructured to PodState", slogs.Error, err)
-		return nil
-	}
-	spec := new(v1.PodSpec)
-	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(pwm.Raw.Object["spec"].(map[string]any), spec); err != nil {
-		slog.Error("Failed to convert unstructured to PodSpec", slogs.Error, err)
+	spec, st, err := p.decodeSpecStatus(pwm.Raw)
+	if err != nil {
+		slog.Error("Failed to decode pod spec/status", slogs.Error, err)
 		return nil
 	}
 	dt := pwm.Raw.GetDeletionTimestamp()
-	phase := p.Phase(dt, spec, &st)
+	phase := p.Phase(dt, spec, st)
 	cr, _, _, _ := p.ContainerStats(st.ContainerStatuses)
 	ct := len(st.ContainerStatuses)
 
@@ -232,7 +271,7 @@ func (p *Pod) Healthy(_ context.Context, o any) error {
 	ct += ict
 
 	ready := hasPodReadyCondition(st.Conditions)
-	rgr, rgt := p.readinessGateStats(spec, &st)
+	rgr, rgt := p.readinessGateStats(spec, st)
 
 	return p.diagnose(phase, cr, ct, ready, rgr, rgt)
 }
