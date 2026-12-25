@@ -7,7 +7,7 @@ import (
 	"flag"
 	"os"
 
-	"github.com/derailed/k9s/cmd"
+	"github.com/bl4ko/k9s/cmd"
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 	"k8s.io/klog/v2"
 )

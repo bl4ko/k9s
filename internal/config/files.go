@@ -12,8 +12,8 @@ import (
 	"path/filepath"
 
 	"github.com/adrg/xdg"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bl4ko/k9s/internal/config/data"
+	"github.com/bl4ko/k9s/internal/slogs"
 )
 
 const (

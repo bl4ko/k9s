@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"reflect"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bl4ko/k9s/internal/client"
+	"github.com/bl4ko/k9s/internal/slogs"
 	"k8s.io/apimachinery/pkg/util/sets"
 )
 

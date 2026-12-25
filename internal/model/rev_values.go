@@ -12,10 +12,10 @@ import (
 	"time"
 
 	backoff "github.com/cenkalti/backoff/v4"
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bl4ko/k9s/internal"
+	"github.com/bl4ko/k9s/internal/client"
+	"github.com/bl4ko/k9s/internal/dao"
+	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/sahilm/fuzzy"
 )
 

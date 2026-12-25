@@ -6,9 +6,9 @@ package view
 import (
 	"errors"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/ui"
+	"github.com/bl4ko/k9s/internal/client"
+	"github.com/bl4ko/k9s/internal/dao"
+	"github.com/bl4ko/k9s/internal/ui"
 	batchv1 "k8s.io/api/batch/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"

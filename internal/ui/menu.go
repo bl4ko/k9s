@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
+	"github.com/bl4ko/k9s/internal/config"
+	"github.com/bl4ko/k9s/internal/model"
 	"github.com/derailed/tview"
 	runewidth "github.com/mattn/go-runewidth"
 )

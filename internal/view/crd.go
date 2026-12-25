@@ -4,8 +4,8 @@
 package view
 
 import (
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/ui"
+	"github.com/bl4ko/k9s/internal/client"
+	"github.com/bl4ko/k9s/internal/ui"
 )
 
 // CRD represents a crd viewer.

@@ -6,7 +6,7 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/derailed/k9s/internal/color"
+	"github.com/bl4ko/k9s/internal/color"
 	"github.com/spf13/cobra"
 )
 

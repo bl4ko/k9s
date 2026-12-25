@@ -4,8 +4,8 @@
 package dialog
 
 import (
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/ui"
+	"github.com/bl4ko/k9s/internal/config"
+	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/derailed/tview"
 )
 

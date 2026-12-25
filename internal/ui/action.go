@@ -8,8 +8,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bl4ko/k9s/internal/model"
+	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/derailed/tcell/v2"
 )
 

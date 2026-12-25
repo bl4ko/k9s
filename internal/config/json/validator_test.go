@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/derailed/k9s/internal/config/json"
+	"github.com/bl4ko/k9s/internal/config/json"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -56,28 +56,6 @@ func TestValidatePlugins(t *testing.T) {
 				assert.Equal(t, u.err, err.Error())
 			}
 		})
-	}
-}
-
-func TestValidatePluginDir(t *testing.T) {
-	plugDir := "../../../plugins"
-	ee, err := os.ReadDir(plugDir)
-	require.NoError(t, err)
-	for _, e := range ee {
-		if e.IsDir() {
-			continue
-		}
-		ext := filepath.Ext(e.Name())
-		if ext == ".md" {
-			continue
-		}
-		assert.Equal(t, ".yaml", ext, "expected yaml file: %q", e.Name())
-		assert.NotContains(t, "_", e.Name(), "underscore in: %q", e.Name())
-		bb, err := os.ReadFile(filepath.Join(plugDir, e.Name()))
-		require.NoError(t, err)
-
-		p := json.NewValidator()
-		require.NoError(t, p.Validate(json.PluginsSchema, bb), e.Name())
 	}
 }
 

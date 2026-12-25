@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/k9s/internal/model1"
+	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/derailed/tcell/v2"
 )
 

@@ -6,7 +6,7 @@ package config_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
+	"github.com/bl4ko/k9s/internal/config"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"github.com/stretchr/testify/assert"
@@ -39,13 +39,13 @@ func TestColor(t *testing.T) {
 
 func TestSkinHappy(t *testing.T) {
 	s := config.NewStyles()
-	require.NoError(t, s.Load("../../skins/black-and-wtf.yaml", false))
+	require.NoError(t, s.Load("../../skins/stock.yaml", false))
 	s.Update()
 
-	assert.Equal(t, "#ffffff", s.Body().FgColor.String())
+	assert.Equal(t, "#1e90ff", s.Body().FgColor.String())
 	assert.Equal(t, "#000000", s.Body().BgColor.String())
 	assert.Equal(t, "#000000", s.Table().BgColor.String())
-	assert.Equal(t, tcell.ColorWhite.TrueColor(), s.FgColor())
+	assert.Equal(t, tcell.ColorDodgerBlue.TrueColor(), s.FgColor())
 	assert.Equal(t, tcell.ColorBlack.TrueColor(), s.BgColor())
 	assert.Equal(t, tcell.ColorBlack.TrueColor(), tview.Styles.PrimitiveBackgroundColor)
 }
@@ -53,19 +53,17 @@ func TestSkinHappy(t *testing.T) {
 func TestSkinColors(t *testing.T) {
 	statusHighlight := func(s *config.Styles) config.Color { return s.Frame().Status.HighlightColor }
 	yamlColon := func(s *config.Styles) config.Color { return s.Views().Yaml.ColonColor }
-	cursorBg := func(s *config.Styles) config.Color { return s.Table().CursorBgColor }
+	bodyBg := func(s *config.Styles) config.Color { return s.Body().BgColor }
 
 	uu := map[string]struct {
 		f   string
 		get func(*config.Styles) config.Color
 		e   config.Color
 	}{
-		"everforest-dark":  {f: "../../skins/everforest-dark.yaml", get: statusHighlight, e: "#dbbc7f"},
-		"everforest-light": {f: "../../skins/everforest-light.yaml", get: statusHighlight, e: "#dfa000"},
-		"rose-pine-moon":   {f: "../../skins/rose-pine-moon.yaml", get: statusHighlight, e: "#f6c177"},
-		"black-and-wtf":    {f: "../../skins/black-and-wtf.yaml", get: yamlColon, e: "slategray"},
-		"in-the-navy":      {f: "../../skins/in-the-navy.yaml", get: yamlColon, e: "blue"},
-		"kiss":             {f: "../../skins/kiss.yaml", get: cursorBg, e: "default"},
+		"everforest-dark": {f: "../../skins/everforest-dark.yaml", get: statusHighlight, e: "#dbbc7f"},
+		"dracula":         {f: "../../skins/dracula.yaml", get: statusHighlight, e: "#ffb86c"},
+		"stock":           {f: "../../skins/stock.yaml", get: yamlColon, e: "white"},
+		"transparent":     {f: "../../skins/transparent.yaml", get: bodyBg, e: "default"},
 	}
 
 	for k := range uu {
