@@ -22,7 +22,6 @@ import (
 	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/bl4ko/k9s/internal/ui/dialog"
 	"github.com/derailed/tcell/v2"
-	"github.com/fatih/color"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -408,10 +407,9 @@ func shellIn(a *App, fqn, co string) error {
 	}
 
 	args := computeShellArgs(fqn, co, a.Conn().Config().Flags(), platform)
-	c := color.New(color.BgGreen).Add(color.FgBlack).Add(color.Bold)
 	return runK(a, &shellOpts{
 		clear:  true,
-		banner: c.Sprintf(bannerFmt, fqn, co),
+		banner: fmt.Sprintf("\x1b[1;30;42m"+bannerFmt+"\x1b[0m", fqn, co),
 		args:   args},
 	)
 }
@@ -452,8 +450,7 @@ func resumeAttachIn(a *App, c model.Component, path, co string) {
 
 func attachIn(a *App, path, co string) {
 	args := buildShellArgs("attach", path, co, a.Conn().Config().Flags())
-	c := color.New(color.BgGreen).Add(color.FgBlack).Add(color.Bold)
-	if err := runK(a, &shellOpts{clear: true, banner: c.Sprintf(bannerFmt, path, co), args: args}); err != nil {
+	if err := runK(a, &shellOpts{clear: true, banner: fmt.Sprintf("\x1b[1;30;42m"+bannerFmt+"\x1b[0m", path, co), args: args}); err != nil {
 		a.Flash().Errf("Attach exec failed: %s", err)
 	}
 }

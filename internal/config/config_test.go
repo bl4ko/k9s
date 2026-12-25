@@ -4,7 +4,6 @@
 package config_test
 
 import (
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -15,7 +14,6 @@ import (
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/config/mock"
-	m "github.com/petergtz/pegomock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
@@ -567,13 +565,4 @@ func TestConfigReset(t *testing.T) {
 	ee, err := os.ReadFile("testdata/configs/k9s.yaml")
 	require.NoError(t, err)
 	assert.Equal(t, string(ee), string(bb))
-}
-
-// Helpers...
-
-func TestSetup(t *testing.T) {
-	m.RegisterMockTestingT(t)
-	m.RegisterMockFailHandler(func(m string, i ...int) {
-		fmt.Println("Boom!", m, i)
-	})
 }

@@ -15,8 +15,6 @@ import (
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/derailed/tview"
 	"github.com/mattn/go-runewidth"
-	"golang.org/x/text/language"
-	"golang.org/x/text/message"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/duration"
 )
@@ -33,10 +31,33 @@ func runesToNum(rr []rune) int64 {
 	return r
 }
 
-// AsThousands prints a number with thousand separator.
 func AsThousands(n int64) string {
-	p := message.NewPrinter(language.English)
-	return p.Sprintf("%d", n)
+	s := strconv.FormatInt(n, 10)
+	neg := n < 0
+	if neg {
+		s = s[1:]
+	}
+	if len(s) <= 3 {
+		if neg {
+			return "-" + s
+		}
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s) + (len(s)-1)/3 + 1)
+	if neg {
+		b.WriteByte('-')
+	}
+	rem := len(s) % 3
+	if rem == 0 {
+		rem = 3
+	}
+	b.WriteString(s[:rem])
+	for i := rem; i < len(s); i += 3 {
+		b.WriteByte(',')
+		b.WriteString(s[i : i+3])
+	}
+	return b.String()
 }
 
 // AsStatus returns error as string.

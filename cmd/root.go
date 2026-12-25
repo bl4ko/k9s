@@ -19,7 +19,6 @@ import (
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/view"
 	"github.com/lmittmann/tint"
-	"github.com/mattn/go-colorable"
 	"github.com/spf13/cobra"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
 	"k8s.io/client-go/tools/clientcmd/api"
@@ -45,7 +44,7 @@ var (
 		RunE:  run,
 	}
 
-	out = colorable.NewColorableStdout()
+	out = os.Stdout
 )
 
 type flagError struct{ err error }

@@ -23,7 +23,6 @@ import (
 	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/ui/dialog"
-	"github.com/fatih/color"
 	"github.com/google/shlex"
 	v1 "k8s.io/api/core/v1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
@@ -382,10 +381,9 @@ func sshIn(a *App, fqn, co string) error {
 	}
 	slog.Debug("Running command with args", slogs.Args, args)
 
-	c := color.New(color.BgGreen).Add(color.FgBlack).Add(color.Bold)
 	err = runK(a, &shellOpts{
 		clear:  true,
-		banner: c.Sprintf(bannerFmt, fqn, co),
+		banner: fmt.Sprintf("\x1b[1;30;42m"+bannerFmt+"\x1b[0m", fqn, co),
 		args:   args},
 	)
 	if err != nil {
