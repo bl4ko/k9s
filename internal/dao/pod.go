@@ -14,7 +14,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/cenkalti/backoff/v4"
 	"github.com/bl4ko/k9s/internal"
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/render"
@@ -357,12 +356,8 @@ func tailLogs(ctx context.Context, logger Logger, opts *LogOptions) LogChan {
 		defer wg.Done()
 		podOpts := opts.ToPodLogOptions()
 
-		// Setup exponential backoff following project pattern
-		bf := backoff.NewExponentialBackOff()
-		bf.InitialInterval = logBackoffInitial
-		bf.MaxElapsedTime = 0
+		bf := internal.NewExpBackOff(ctx, logBackoffInitial, 0)
 		bf.MaxInterval = logBackoffMax / 2
-		backoffCtx := backoff.WithContext(bf, ctx)
 		delay := logBackoffInitial
 
 		for range logRetryCount {
@@ -383,7 +378,7 @@ func tailLogs(ctx context.Context, logger Logger, opts *LogOptions) LogChan {
 				case <-ctx.Done():
 					return
 				case <-time.After(delay):
-					if delay = backoffCtx.NextBackOff(); delay == backoff.Stop {
+					if delay = bf.NextBackOff(); delay == internal.BackOffStop {
 						return
 					}
 				}
@@ -407,7 +402,7 @@ func tailLogs(ctx context.Context, logger Logger, opts *LogOptions) LogChan {
 				case <-ctx.Done():
 					return
 				case <-time.After(delay):
-					if delay = backoffCtx.NextBackOff(); delay == backoff.Stop {
+					if delay = bf.NextBackOff(); delay == internal.BackOffStop {
 						return
 					}
 				}
@@ -437,7 +432,7 @@ func tailLogs(ctx context.Context, logger Logger, opts *LogOptions) LogChan {
 				case <-ctx.Done():
 					return
 				case <-time.After(delay):
-					if delay = backoffCtx.NextBackOff(); delay == backoff.Stop {
+					if delay = bf.NextBackOff(); delay == internal.BackOffStop {
 						return
 					}
 				}

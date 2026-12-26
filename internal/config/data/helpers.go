@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 const envFGNodeShell = "K9S_FEATURE_GATE_NODE_SHELL"

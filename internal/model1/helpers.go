@@ -13,8 +13,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/slogs"
-	"github.com/fvbommel/sortorder"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sruntime "k8s.io/apimachinery/pkg/runtime"
@@ -200,10 +200,10 @@ func Less(isNumber, isDuration, isCapacity bool, id1, id2, v1, v2 string) bool {
 	case isCapacity:
 		less, equal = lessCapacity(v1, v2)
 	default:
-		less = sortorder.NaturalLess(v1, v2)
+		less = client.NaturalLess(v1, v2)
 	}
 	if v1 == v2 || equal {
-		return sortorder.NaturalLess(id1, id2)
+		return client.NaturalLess(id1, id2)
 	}
 
 	return less
@@ -215,7 +215,7 @@ func Less(isNumber, isDuration, isCapacity bool, id1, id2, v1, v2 string) bool {
 func lessRow(isAge, isNumber, isDuration, isCapacity bool, idx int, r1, r2 Row) bool {
 	if isAge {
 		if r1.Age.Equal(r2.Age) {
-			return sortorder.NaturalLess(r1.ID, r2.ID)
+			return client.NaturalLess(r1.ID, r2.ID)
 		}
 		// Later creation time means younger, i.e. smaller age, which sorts first.
 		return r1.Age.After(r2.Age)
@@ -238,5 +238,5 @@ func lessCapacity(s1, s2 string) (less, equal bool) {
 func lessNumber(s1, s2 string) bool {
 	v1, v2 := strings.ReplaceAll(s1, ",", ""), strings.ReplaceAll(s2, ",", "")
 
-	return sortorder.NaturalLess(v1, v2)
+	return client.NaturalLess(v1, v2)
 }

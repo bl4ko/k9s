@@ -9,7 +9,7 @@ import (
 	"sync"
 
 	"github.com/bl4ko/k9s/internal/client"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
 

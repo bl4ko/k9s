@@ -11,7 +11,7 @@ import (
 	"github.com/bl4ko/k9s/internal/config/json"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // StyleListener represents a skin's listener.

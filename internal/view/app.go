@@ -16,7 +16,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/cenkalti/backoff/v4"
 	"github.com/bl4ko/k9s/internal"
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/config"
@@ -356,7 +355,7 @@ func (a *App) clusterUpdater(ctx context.Context) {
 		case <-time.After(delay):
 			if err := a.refreshCluster(ctx); err != nil {
 				slog.Error("Cluster updates failed. Giving up ;(", slogs.Error, err)
-				if delay = bf.NextBackOff(); delay == backoff.Stop {
+				if delay = bf.NextBackOff(); delay == internal.BackOffStop {
 					a.BailOut(1)
 					return
 				}

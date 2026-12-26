@@ -12,7 +12,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	backoff "github.com/cenkalti/backoff/v4"
 	"github.com/bl4ko/k9s/internal"
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/dao"
@@ -125,7 +124,7 @@ func (d *Describe) updater(ctx context.Context) {
 		case <-time.After(delay):
 			if err := d.refresh(ctx); err != nil {
 				d.fireResourceFailed(err)
-				if delay = backOff.NextBackOff(); delay == backoff.Stop {
+				if delay = backOff.NextBackOff(); delay == internal.BackOffStop {
 					slog.Error("Describe gave up!", slogs.Error, err)
 					return
 				}

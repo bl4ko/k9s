@@ -23,7 +23,6 @@ import (
 	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/ui/dialog"
-	"github.com/google/shlex"
 	v1 "k8s.io/api/core/v1"
 	kerrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -139,7 +138,7 @@ func edit(a *App, opts *shellOpts) bool {
 		// followed by some arguments (e.g. "code -w" to make it work with vscode)
 		//
 		// In such cases, the actual binary is only the first token
-		envTokens, shlexErr := shlex.Split(env)
+		envTokens, shlexErr := splitShellWords(env)
 		if shlexErr != nil || len(envTokens) == 0 {
 			continue
 		}
@@ -182,6 +181,60 @@ func shellQuote(s string) string {
 	return `"` + strings.ReplaceAll(strings.ReplaceAll(s, `\`, `\\`), `"`, `\"`) + `"`
 }
 
+func splitShellWords(s string) ([]string, error) {
+	var (
+		args    []string
+		buf     strings.Builder
+		inToken bool
+		quote   rune
+		escaped bool
+	)
+	for _, r := range s {
+		if escaped {
+			buf.WriteRune(r)
+			escaped = false
+			inToken = true
+			continue
+		}
+		if quote != 0 {
+			if r == '\\' && quote == '"' {
+				escaped = true
+				continue
+			}
+			if r == quote {
+				quote = 0
+				continue
+			}
+			buf.WriteRune(r)
+			continue
+		}
+		switch r {
+		case '\\':
+			escaped = true
+			inToken = true
+		case '\'', '"':
+			quote = r
+			inToken = true
+		case ' ', '\t', '\n', '\r':
+			if inToken {
+				args = append(args, buf.String())
+				buf.Reset()
+				inToken = false
+			}
+		default:
+			buf.WriteRune(r)
+			inToken = true
+		}
+	}
+	if escaped || quote != 0 {
+		return nil, fmt.Errorf("unterminated quote or escape in %q", s)
+	}
+	if inToken {
+		args = append(args, buf.String())
+	}
+	return args, nil
+}
+
 func execute(opts *shellOpts, statusChan chan<- string) error {
 	if opts.clear {
 		clearScreen()
@@ -218,7 +271,7 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 		// followed by some arguments (e.g. "code -w" to make it work with vscode)
 		//
 		// In such cases, the actual binary is only the first token
-		if binTokens, err := shlex.Split(env); err == nil && len(binTokens) > 0 {
+		if binTokens, err := splitShellWords(env); err == nil && len(binTokens) > 0 {
 			if bin, err := exec.LookPath(binTokens[0]); err == nil {
 				binTokens[0] = bin
 				for i := range binTokens {
@@ -232,7 +285,7 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 	cmds = append(cmds, cmd)
 
 	for _, p := range opts.pipes {
-		tokens, err := shlex.Split(p)
+		tokens, err := splitShellWords(p)
 		if err != nil || len(tokens) < 2 {
 			continue
 		}

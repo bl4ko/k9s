@@ -7,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/fvbommel/sortorder"
+	"github.com/bl4ko/k9s/internal/client"
 )
 
 type ReRangeFn func(int, RowEvent) bool
@@ -286,7 +286,7 @@ func (r *RowEvents) Sort(ns string, sortCol int, isDuration, numCol, isCapacity,
 			r1, r2 := r.events[i].Row, r.events[j].Row
 			var less bool
 			if r1.Age.Equal(r2.Age) {
-				less = sortorder.NaturalLess(r1.ID, r2.ID)
+				less = client.NaturalLess(r1.ID, r2.ID)
 			} else {
 				less = r1.Age.After(r2.Age)
 			}
@@ -323,9 +323,9 @@ func (r *RowEvents) Sort(ns string, sortCol int, isDuration, numCol, isCapacity,
 			v1, v2 := r1.Fields[sortCol], r2.Fields[sortCol]
 			var less bool
 			if v1 == v2 {
-				less = sortorder.NaturalLess(r1.ID, r2.ID)
+				less = client.NaturalLess(r1.ID, r2.ID)
 			} else {
-				less = sortorder.NaturalLess(v1, v2)
+				less = client.NaturalLess(v1, v2)
 			}
 			if asc {
 				return less
@@ -350,7 +350,7 @@ func (s *int64KeySorter) Swap(i, j int) {
 func (s *int64KeySorter) Less(i, j int) bool {
 	var less bool
 	if s.keys[i] == s.keys[j] {
-		less = sortorder.NaturalLess(s.events[i].Row.ID, s.events[j].Row.ID)
+		less = client.NaturalLess(s.events[i].Row.ID, s.events[j].Row.ID)
 	} else {
 		less = s.keys[i] < s.keys[j]
 	}
@@ -374,9 +374,9 @@ func (s *strKeySorter) Swap(i, j int) {
 func (s *strKeySorter) Less(i, j int) bool {
 	var less bool
 	if s.keys[i] == s.keys[j] {
-		less = sortorder.NaturalLess(s.events[i].Row.ID, s.events[j].Row.ID)
+		less = client.NaturalLess(s.events[i].Row.ID, s.events[j].Row.ID)
 	} else {
-		less = sortorder.NaturalLess(s.keys[i], s.keys[j])
+		less = client.NaturalLess(s.keys[i], s.keys[j])
 	}
 	if s.asc {
 		return less

@@ -88,10 +88,8 @@ func TestSkinLoad(t *testing.T) {
 		},
 		"toast": {
 			f: "testdata/skins/boarked.yaml",
-			err: `Additional property bgColor is not allowed
-Additional property fgColor is not allowed
-Additional property logoColor is not allowed
-Invalid type. Expected: object, given: array`,
+			err: `at '/k9s': additional properties 'bgColor', 'fgColor', 'logoColor' not allowed
+at '/k9s/info': got array, want object`,
 		},
 	}
 

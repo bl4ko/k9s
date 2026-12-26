@@ -10,7 +10,6 @@ import (
 	"os"
 	"runtime/debug"
 	"strings"
-	"time"
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/color"
@@ -18,7 +17,6 @@ import (
 	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/view"
-	"github.com/lmittmann/tint"
 	"github.com/spf13/cobra"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
 	"k8s.io/client-go/tools/clientcmd/api"
@@ -105,9 +103,8 @@ func run(*cobra.Command, []string) error {
 		}
 	}()
 
-	slog.SetDefault(slog.New(tint.NewTextHandler(logFile, &tint.Options{
-		Level:      parseLevel(*k9sFlags.LogLevel),
-		TimeFormat: time.RFC3339,
+	slog.SetDefault(slog.New(slog.NewTextHandler(logFile, &slog.HandlerOptions{
+		Level: parseLevel(*k9sFlags.LogLevel),
 	})))
 
 	// Exec credential plugins inherit os.Stderr and would paint over the UI, so log it.

@@ -10,8 +10,8 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 
-	"github.com/adrg/xdg"
 	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/slogs"
 )
@@ -86,7 +86,7 @@ func InitLogLoc() error {
 		appLogDir = tmpDir
 	default:
 		var err error
-		appLogDir, err = xdg.StateFile(AppName)
+		appLogDir, err = xdgPath("XDG_STATE_HOME", ".local/state", AppName)
 		if err != nil {
 			return err
 		}
@@ -141,12 +141,12 @@ func initK9sEnvLocs() error {
 func initXDGLocs() error {
 	var err error
 
-	AppConfigDir, err = xdg.ConfigFile(AppName)
+	AppConfigDir, err = xdgConfigPath(AppName)
 	if err != nil {
 		return err
 	}
 
-	AppConfigFile, err = xdg.ConfigFile(filepath.Join(AppName, data.MainConfigFile))
+	AppConfigFile, err = xdgConfigPath(filepath.Join(AppName, data.MainConfigFile))
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func initXDGLocs() error {
 		slog.Warn("No skins dir detected", slogs.Error, e)
 	}
 
-	dataDir, err := xdg.DataFile(AppName)
+	dataDir, err := xdgPath("XDG_DATA_HOME", ".local/share", AppName)
 	if err != nil {
 		return err
 	}
@@ -174,6 +174,41 @@ func initXDGLocs() error {
 	}
 
 	return nil
+}
+
+func xdgConfigPath(rel string) (string, error) {
+	base := os.Getenv("XDG_CONFIG_HOME")
+	if base == "" {
+		var err error
+		if base, err = os.UserConfigDir(); err != nil {
+			return "", err
+		}
+	}
+	p := filepath.Join(base, rel)
+	if err := os.MkdirAll(filepath.Dir(p), data.DefaultDirMod); err != nil {
+		return "", err
+	}
+	return p, nil
+}
+
+func xdgPath(envVar, unixSubdir, rel string) (string, error) {
+	base := os.Getenv(envVar)
+	if base == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		if runtime.GOOS == "darwin" {
+			base = filepath.Join(home, "Library", "Application Support")
+		} else {
+			base = filepath.Join(home, unixSubdir)
+		}
+	}
+	p := filepath.Join(base, rel)
+	if err := os.MkdirAll(filepath.Dir(p), data.DefaultDirMod); err != nil {
+		return "", err
+	}
+	return p, nil
 }
 
 // AppContextDir generates a valid context config dir.

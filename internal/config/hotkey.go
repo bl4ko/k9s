@@ -12,7 +12,7 @@ import (
 	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/config/json"
 	"github.com/bl4ko/k9s/internal/slogs"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 // HotKeys represents a collection of plugins.

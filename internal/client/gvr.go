@@ -11,8 +11,7 @@ import (
 	"sync"
 
 	"github.com/bl4ko/k9s/internal/slogs"
-	"github.com/fvbommel/sortorder"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 	apiext "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -246,7 +245,7 @@ func (g GVRs) Swap(i, j int) {
 func (g GVRs) Less(i, j int) bool {
 	g1, g2 := g[i].G(), g[j].G()
 
-	return sortorder.NaturalLess(g1, g2)
+	return NaturalLess(g1, g2)
 }
 
 // Helper...

@@ -16,7 +16,7 @@ import (
 	"github.com/bl4ko/k9s/internal/config/json"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/view/cmd"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
 )
 

@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/adrg/xdg"
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/config/data"
@@ -44,7 +43,6 @@ func TestConfigSave(t *testing.T) {
 	}
 
 	for k, u := range uu {
-		xdg.Reload()
 		t.Run(k, func(t *testing.T) {
 			c := mock.NewMockConfig(t)
 			_, err := c.K9s.ActivateContext(u.ct)
@@ -286,9 +284,8 @@ func TestConfigLoader(t *testing.T) {
 		"toast": {
 			f: "testdata/configs/k9s_toast.yaml",
 			err: `k9s config file "testdata/configs/k9s_toast.yaml" load failed:
-Additional property disablePodCounts is not allowed
-Additional property shellPods is not allowed
-Invalid type. Expected: boolean, given: string`,
+at '/k9s': additional properties 'disablePodCounts', 'shellPods' not allowed
+at '/k9s/skipLatestRevCheck': got string, want boolean`,
 		},
 	}
 

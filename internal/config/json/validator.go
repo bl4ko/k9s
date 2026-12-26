@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/bl4ko/k9s/internal/slogs"
-	"github.com/xeipuuv/gojsonschema"
-	"gopkg.in/yaml.v3"
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
+	"go.yaml.in/yaml/v3"
 )
 
 const (
@@ -64,95 +66,86 @@ var (
 
 // Validator tracks schemas validation.
 type Validator struct {
-	schemas map[string]gojsonschema.JSONLoader
-	loader  *gojsonschema.SchemaLoader
+	schemas map[string]*jsonschema.Schema
 }
 
 // NewValidator returns a new instance.
 func NewValidator() *Validator {
-	v := Validator{
-		schemas: map[string]gojsonschema.JSONLoader{
-			K9sSchema:     gojsonschema.NewStringLoader(k9sSchema),
-			ContextSchema: gojsonschema.NewStringLoader(contextSchema),
-			AliasesSchema: gojsonschema.NewStringLoader(aliasSchema),
-			ViewsSchema:   gojsonschema.NewStringLoader(viewsSchema),
-			HotkeysSchema: gojsonschema.NewStringLoader(hotkeysSchema),
-			SkinSchema:    gojsonschema.NewStringLoader(skinSchema),
-			JumpsSchema:   gojsonschema.NewStringLoader(jumpsSchema),
-		},
+	raw := map[string]string{
+		K9sSchema:     k9sSchema,
+		ContextSchema: contextSchema,
+		AliasesSchema: aliasSchema,
+		ViewsSchema:   viewsSchema,
+		HotkeysSchema: hotkeysSchema,
+		SkinSchema:    skinSchema,
+		JumpsSchema:   jumpsSchema,
 	}
-	v.register()
-
-	return &v
-}
-
-// Init initializes the schemas.
-func (v *Validator) register() {
-	v.loader = gojsonschema.NewSchemaLoader()
-	v.loader.Validate = true
-
+	v := &Validator{schemas: make(map[string]*jsonschema.Schema, len(raw))}
+	compiler := jsonschema.NewCompiler()
 	clog := slog.With(slogs.Subsys, "schema")
-	for k, s := range v.schemas {
-		if err := v.loader.AddSchema(k, s); err != nil {
-			clog.Error("Schema initialization failed",
-				slogs.SchemaFile, k,
-				slogs.Error, err,
-			)
+	for k, src := range raw {
+		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(src))
+		if err != nil {
+			clog.Error("Schema parse failed", slogs.SchemaFile, k, slogs.Error, err)
+			continue
+		}
+		if err := compiler.AddResource(k, doc); err != nil {
+			clog.Error("Schema registration failed", slogs.SchemaFile, k, slogs.Error, err)
+			continue
 		}
 	}
+	for k := range raw {
+		sch, err := compiler.Compile(k)
+		if err != nil {
+			clog.Error("Schema compilation failed", slogs.SchemaFile, k, slogs.Error, err)
+			continue
+		}
+		v.schemas[k] = sch
+	}
+	return v
 }
 
 // Validate runs document thru given schema validation.
 func (v *Validator) Validate(k string, bb []byte) error {
 	var m any
-	err := yaml.Unmarshal(bb, &m)
-	if err != nil {
+	if err := yaml.Unmarshal(bb, &m); err != nil {
 		return err
 	}
-
-	s, ok := v.schemas[k]
-	if !ok {
-		return fmt.Errorf("no schema found for: %q", k)
-	}
-	result, err := gojsonschema.Validate(s, gojsonschema.NewGoLoader(m))
-	if err != nil {
-		return err
-	}
-	if result.Valid() {
-		return nil
-	}
-
-	slices.SortFunc(result.Errors(), func(a, b gojsonschema.ResultError) int {
-		return cmp.Compare(a.Description(), b.Description())
-	})
-	var errs error
-	for _, re := range result.Errors() {
-		errs = errors.Join(errs, errors.New(re.Description()))
-	}
-
-	return errs
+	return v.ValidateObj(k, m)
 }
 
 func (v *Validator) ValidateObj(k string, o any) error {
-	s, ok := v.schemas[k]
+	sch, ok := v.schemas[k]
 	if !ok {
 		return fmt.Errorf("no schema found for: %q", k)
 	}
-	result, err := gojsonschema.Validate(s, gojsonschema.NewGoLoader(o))
-	if err != nil {
-		return err
-	}
-	if result.Valid() {
+	err := sch.Validate(o)
+	if err == nil {
 		return nil
 	}
-
-	slices.SortFunc(result.Errors(), func(a, b gojsonschema.ResultError) int {
-		return cmp.Compare(a.Description(), b.Description())
-	})
-	var errs error
-	for _, re := range result.Errors() {
-		errs = errors.Join(errs, errors.New(re.Description()))
+	var ve *jsonschema.ValidationError
+	if !errors.As(err, &ve) {
+		return err
 	}
-
+	var msgs []string
+	collectLeafErrors(ve, &msgs)
+	slices.SortFunc(msgs, cmp.Compare)
+	var errs error
+	for _, msg := range msgs {
+		errs = errors.Join(errs, errors.New(msg))
+	}
 	return errs
+}
+
+func collectLeafErrors(ve *jsonschema.ValidationError, out *[]string) {
+	if len(ve.Causes) == 0 {
+		if ap, ok := ve.ErrorKind.(*kind.AdditionalProperties); ok {
+			slices.Sort(ap.Properties)
+		}
+		*out = append(*out, ve.Error())
+		return
+	}
+	for _, c := range ve.Causes {
+		collectLeafErrors(c, out)
+	}
 }

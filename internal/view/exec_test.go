@@ -7,42 +7,29 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func TestShellQuote(t *testing.T) {
-	uu := map[string]struct {
-		input string
-		e     string
+func TestSplitShellWords(t *testing.T) {
+	cases := []struct {
+		in      string
+		want    []string
+		wantErr bool
 	}{
-		"no-special-chars": {
-			input: "simple",
-			e:     "simple",
-		},
-		"path-with-spaces": {
-			input: "/tmp/my editor/vi",
-			e:     `"/tmp/my editor/vi"`,
-		},
-		"arg-with-spaces": {
-			input: "set number",
-			e:     `"set number"`,
-		},
-		"with-double-quotes": {
-			input: `path"with"quotes`,
-			e:     `"path\"with\"quotes"`,
-		},
-		"with-backslash": {
-			input: `path\with\backslash`,
-			e:     `"path\\with\\backslash"`,
-		},
-		"with-tabs": {
-			input: "path\twith\ttabs",
-			e:     "\"path\twith\ttabs\"",
-		},
+		{in: `code -w`, want: []string{"code", "-w"}},
+		{in: `"/Applications/Sublime Text.app/bin/subl" -w`, want: []string{"/Applications/Sublime Text.app/bin/subl", "-w"}},
+		{in: `vim -c 'set ft=yaml'`, want: []string{"vim", "-c", "set ft=yaml"}},
+		{in: `grep -E "foo\"bar"`, want: []string{"grep", "-E", `foo"bar`}},
+		{in: `a\ b c`, want: []string{"a b", "c"}},
+		{in: `"unterminated`, wantErr: true},
 	}
-
-	for k, u := range uu {
-		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.e, shellQuote(u.input))
-		})
+	for _, tc := range cases {
+		got, err := splitShellWords(tc.in)
+		if tc.wantErr {
+			require.Error(t, err, tc.in)
+			continue
+		}
+		require.NoError(t, err, tc.in)
+		assert.Equal(t, tc.want, got, tc.in)
 	}
 }

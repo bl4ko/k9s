@@ -9,7 +9,6 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/cenkalti/backoff/v4"
 	"github.com/bl4ko/k9s/internal"
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/dao"
@@ -58,10 +57,8 @@ func FQN(ns, n string) string {
 }
 
 // NewExpBackOff returns a new exponential backoff timer.
-func NewExpBackOff(ctx context.Context, start, maxVal time.Duration) backoff.BackOffContext {
-	bf := backoff.NewExponentialBackOff()
-	bf.InitialInterval, bf.MaxElapsedTime = start, maxVal
-	return backoff.WithContext(bf, ctx)
+func NewExpBackOff(ctx context.Context, start, maxVal time.Duration) *internal.ExpBackOff {
+	return internal.NewExpBackOff(ctx, start, maxVal)
 }
 
 func rxFilter(q string, lines []string) fuzzy.Matches {

@@ -12,7 +12,7 @@ import (
 	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 )
 
 func TestSanitizeFileName(t *testing.T) {

@@ -11,7 +11,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	backoff "github.com/cenkalti/backoff/v4"
 	"github.com/bl4ko/k9s/internal"
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/config"
@@ -196,8 +195,7 @@ func (t *Table) Peek() *model1.TableData {
 }
 
 func (t *Table) updater(ctx context.Context) {
-	bf := backoff.NewExponentialBackOff()
-	bf.InitialInterval, bf.MaxElapsedTime = initRefreshRate, maxReaderRetryInterval
+	bf := internal.NewExpBackOff(ctx, initRefreshRate, maxReaderRetryInterval)
 	rate := initRefreshRate
 	for {
 		select {
@@ -205,13 +203,13 @@ func (t *Table) updater(ctx context.Context) {
 			return
 		case <-time.After(rate):
 			rate = t.refreshRate
-			err := backoff.Retry(func() error {
+			err := internal.Retry(func() error {
 				if err := t.refresh(ctx); err != nil {
 					slog.Error("Refresh failed", slogs.GVR, t.gvr)
 					return err
 				}
 				return nil
-			}, backoff.WithContext(bf, ctx))
+			}, bf)
 			if err != nil {
 				slog.Warn("Reconciler exited", slogs.Error, err)
 				t.fireTableLoadFailed(err)

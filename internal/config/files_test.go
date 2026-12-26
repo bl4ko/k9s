@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/adrg/xdg"
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -47,7 +46,6 @@ func TestInitLogLoc(t *testing.T) {
 				require.NoError(t, os.Setenv(config.K9sEnvLogsDir, u.dir))
 			case "xdg-env":
 				require.NoError(t, os.Setenv("XDG_STATE_HOME", u.dir))
-				xdg.Reload()
 			case "cfg-env":
 				require.NoError(t, os.Setenv(config.K9sEnvConfigDir, u.dir))
 			}

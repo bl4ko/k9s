@@ -41,7 +41,7 @@ func TestValidateSkin(t *testing.T) {
 		},
 		"toast": {
 			f:   "testdata/skins/toast.yaml",
-			err: `Additional property bodys is not allowed`,
+			err: `at '/k9s': additional properties 'bodys' not allowed`,
 		},
 	}
 
@@ -68,7 +68,7 @@ func TestValidateK9s(t *testing.T) {
 		},
 		"toast": {
 			f:   "testdata/k9s/toast.yaml",
-			err: `Additional property shellPods is not allowed`,
+			err: `at '/k9s': additional properties 'shellPods' not allowed`,
 		},
 	}
 
@@ -94,9 +94,8 @@ func TestValidateContext(t *testing.T) {
 			f: "testdata/context/cool.yaml",
 		},
 		"toast": {
-			f: "testdata/context/toast.yaml",
-			err: `Additional property fred is not allowed
-Additional property namespaces is not allowed`,
+			f:   "testdata/context/toast.yaml",
+			err: `at '/k9s': additional properties 'fred', 'namespaces' not allowed`,
 		},
 	}
 
@@ -123,8 +122,8 @@ func TestValidateAliases(t *testing.T) {
 		},
 		"toast": {
 			f: "testdata/aliases/toast.yaml",
-			err: `Additional property alias is not allowed
-aliases is required`,
+			err: `at '': additional properties 'alias' not allowed
+at '': missing property 'aliases'`,
 		},
 	}
 
@@ -151,10 +150,9 @@ func TestValidateViews(t *testing.T) {
 		},
 		"toast": {
 			f: "testdata/views/toast.yaml",
-			err: `Additional property cols is not allowed
-Additional property sortCol is not allowed
-Invalid type. Expected: object, given: null
-columns is required`,
+			err: `at '/views/v1~1endpoints': additional properties 'cols', 'sortCol' not allowed
+at '/views/v1~1endpoints': missing property 'columns'
+at '/views/v1~1nodes': got null, want object`,
 		},
 	}
 
@@ -176,7 +174,7 @@ func TestValidateSkinStatusAddColorType(t *testing.T) {
 
 	err := json.NewValidator().Validate(json.SkinSchema, bb)
 	require.Error(t, err)
-	assert.Equal(t, "Invalid type. Expected: string, given: integer", err.Error())
+	assert.Equal(t, "at '/k9s/frame/status/addColor': got number, want string", err.Error())
 }
 
 func TestValidateSkinViewsTypes(t *testing.T) {
@@ -192,7 +190,7 @@ func TestValidateSkinViewsTypes(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			err := json.NewValidator().Validate(json.SkinSchema, []byte(raw))
 			require.Error(t, err)
-			assert.Equal(t, "Invalid type. Expected: string, given: integer", err.Error())
+			assert.Contains(t, err.Error(), "got number, want string")
 		})
 	}
 }

@@ -13,7 +13,7 @@ import (
 	"github.com/bl4ko/k9s/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gopkg.in/yaml.v3"
+	"go.yaml.in/yaml/v3"
 	"k8s.io/cli-runtime/pkg/genericclioptions"
 )
 
