@@ -98,7 +98,11 @@ func (c CustomResourceDefinition) defaultRow(raw *unstructured.Unstructured, r *
 		slog.Warn("Unable to assert CRD versions", slogs.FQN, raw.GetName())
 	}
 
-	r.ID = client.FQN(raw.GetNamespace(), raw.GetName())
+	ns := raw.GetNamespace()
+	if ns == "" {
+		ns = client.ClusterScope
+	}
+	r.ID = client.FQN(ns, raw.GetName())
 	r.Fields = model1.Fields{
 		plural,
 		group,
