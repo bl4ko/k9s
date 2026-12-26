@@ -6,7 +6,6 @@ package model1
 import (
 	"fmt"
 	"log/slog"
-	"reflect"
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/slogs"
@@ -82,10 +81,8 @@ func (h Header) Clear() Header {
 
 // Clone duplicates a header.
 func (h Header) Clone() Header {
-	he := make(Header, 0, len(h))
-	for _, h := range h {
-		he = append(he, h.Clone())
-	}
+	he := make(Header, len(h))
+	copy(he, h)
 
 	return he
 }
@@ -168,7 +165,23 @@ func (h Header) Diff(header Header) bool {
 	if len(h) != len(header) {
 		return true
 	}
-	return !reflect.DeepEqual(h, header)
+	for i := range h {
+		a, b := h[i], header[i]
+		if a.Name != b.Name ||
+			a.Align != b.Align ||
+			a.Wide != b.Wide ||
+			a.Show != b.Show ||
+			a.MX != b.MX ||
+			a.MXC != b.MXC ||
+			a.MXM != b.MXM ||
+			a.Time != b.Time ||
+			a.Capacity != b.Capacity ||
+			a.Hide != b.Hide ||
+			a.Decorator != nil || b.Decorator != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // FilterColIndices return viewable col header indices.

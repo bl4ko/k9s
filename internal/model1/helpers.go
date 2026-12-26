@@ -27,6 +27,9 @@ func parallelRender(n int, fn func(i int) error) error {
 	if n == 0 {
 		return nil
 	}
+	if n == 1 {
+		return fn(0)
+	}
 
 	workers := min(runtime.NumCPU(), n)
 	if workers < 1 {
@@ -140,10 +143,10 @@ func durationToSeconds(duration string) int64 {
 		return math.MaxInt64
 	}
 
-	num := make([]rune, 0, 5)
-	var n, m int64
-	for _, r := range duration {
-		switch r {
+	var n, cur, m int64
+	for i := range len(duration) {
+		c := duration[i]
+		switch c {
 		case 'y':
 			m = 365 * 24 * 60 * 60
 		case 'd':
@@ -155,25 +158,14 @@ func durationToSeconds(duration string) int64 {
 		case 's':
 			m = 1
 		default:
-			num = append(num, r)
+			cur = cur*10 + int64(c-'0')
 			continue
 		}
-		n, num = n+runesToNum(num)*m, num[:0]
+		n += cur * m
+		cur = 0
 	}
 
 	return n
-}
-
-func runesToNum(rr []rune) int64 {
-	var r int64
-	var m int64 = 1
-	for i := len(rr) - 1; i >= 0; i-- {
-		v := int64(rr[i] - '0')
-		r += v * m
-		m *= 10
-	}
-
-	return r
 }
 
 func capacityToNumber(capacity string) int64 {

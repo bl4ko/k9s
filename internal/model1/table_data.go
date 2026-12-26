@@ -203,12 +203,13 @@ func (t *TableData) rxFilter(q string, inverse bool) (*RowEvents, error) {
 		return nil, err
 	}
 
-	vidx := t.header.FilterColIndices(t.namespace, true)
+	nsed := client.IsNamespaced(t.namespace)
 	cols := make([]int, 0, len(t.header))
-	for i := range t.header {
-		if vidx.Has(i) {
-			cols = append(cols, i)
+	for i, c := range t.header {
+		if c.Name == "AGE" || c.Hide || (nsed && c.Name == "NAMESPACE") {
+			continue
 		}
+		cols = append(cols, i)
 	}
 	rr := NewRowEvents(t.RowCount() / 2)
 	buf := make([]byte, 0, 256)
@@ -461,23 +462,26 @@ func (t *TableData) SetHeader(ns string, h Header) {
 // Update computes row deltas and update the table data.
 func (t *TableData) Update(rows Rows) {
 	empty := t.Empty()
-	kk := sets.New[string]()
+	var kk sets.Set[string]
+	if !empty {
+		kk = make(sets.Set[string], len(rows))
+	}
 	var blankDelta DeltaRow
 	t.mx.Lock()
 	for _, row := range rows {
-		kk.Insert(row.ID)
 		if empty {
 			re := NewRowEvent(EventAdd, row)
 			t.rowEvents.Add(&re)
 			continue
 		}
+		kk.Insert(row.ID)
 		if index, ok := t.rowEvents.FindIndex(row.ID); ok {
 			ev, ok := t.rowEvents.At(index)
 			if !ok {
 				continue
 			}
-			delta := NewDeltaRow(ev.Row, row, t.header)
-			if delta.IsBlank() {
+			delta := newDeltaRowIfChanged(ev.Row, row, t.header)
+			if delta == nil {
 				ev.Kind, ev.Deltas, ev.Row = EventUnchanged, blankDelta, row
 				t.rowEvents.Set(index, &ev)
 			} else {
@@ -501,7 +505,7 @@ func (t *TableData) Delete(newKeys sets.Set[string]) {
 	t.mx.Lock()
 	defer t.mx.Unlock()
 
-	victims := make([]string, 0)
+	var victims []string
 	t.rowEvents.Range(func(_ int, e RowEvent) bool {
 		if newKeys.Has(e.Row.ID) {
 			delete(newKeys, e.Row.ID)
@@ -510,6 +514,9 @@ func (t *TableData) Delete(newKeys sets.Set[string]) {
 		}
 		return true
 	})
+	if len(victims) == 0 {
+		return
+	}
 
 	t.rowEvents.DeleteBatch(victims)
 }

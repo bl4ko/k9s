@@ -3,7 +3,7 @@
 
 package model1
 
-import "reflect"
+import "slices"
 
 // Fields represents a collection of row fields.
 type Fields []string
@@ -23,13 +23,19 @@ func (f Fields) Customize(cols []int, out Fields) {
 
 // Diff returns true if fields differ or false otherwise.
 func (f Fields) Diff(ff Fields, ageCol int) bool {
-	if ageCol < 0 {
-		return !reflect.DeepEqual(f[:len(f)-1], ff[:len(ff)-1])
-	}
-	if !reflect.DeepEqual(f[:ageCol], ff[:ageCol]) {
+	if len(f) != len(ff) {
 		return true
 	}
-	return !reflect.DeepEqual(f[ageCol+1:], ff[ageCol+1:])
+	if ageCol < 0 {
+		if len(f) == 0 {
+			return false
+		}
+		return !slices.Equal(f[:len(f)-1], ff[:len(ff)-1])
+	}
+	if !slices.Equal(f[:ageCol], ff[:ageCol]) {
+		return true
+	}
+	return !slices.Equal(f[ageCol+1:], ff[ageCol+1:])
 }
 
 // Clone returns a copy of the fields.

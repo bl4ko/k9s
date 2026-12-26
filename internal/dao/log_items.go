@@ -280,6 +280,108 @@ func (l *LogItems) fuzzyFilter(index int, q string, showTime bool) (matches []in
 	return matches, indices
 }
 
+func isASCIILiteral(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	for i := range len(s) {
+		c := s[i]
+		if c >= 0x80 {
+			return false
+		}
+		switch c {
+		case '\\', '.', '+', '*', '?', '(', ')', '|', '[', ']', '{', '}', '^', '$':
+			return false
+		}
+	}
+	return true
+}
+
+func isASCIIBytes(bb []byte) bool {
+	for _, b := range bb {
+		if b >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+func asciiFoldIndex(haystack []byte, needleLower string) int {
+	n := len(needleLower)
+	if n == 0 || len(haystack) < n {
+		return -1
+	}
+	first := needleLower[0]
+	limit := len(haystack) - n
+	for i := 0; i <= limit; i++ {
+		c := haystack[i]
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		if c != first {
+			continue
+		}
+		matched := true
+		for j := 1; j < n; j++ {
+			hc := haystack[i+j]
+			if hc >= 'A' && hc <= 'Z' {
+				hc += 'a' - 'A'
+			}
+			if hc != needleLower[j] {
+				matched = false
+				break
+			}
+		}
+		if matched {
+			return i
+		}
+	}
+	return -1
+}
+
+func appendASCIIMatches(haystack []byte, needleLower string) (matched bool, ii []int) {
+	n := len(needleLower)
+	pos := 0
+	for {
+		idx := asciiFoldIndex(haystack[pos:], needleLower)
+		if idx < 0 {
+			break
+		}
+		matched = true
+		start := pos + idx
+		for j := start; j < start+n; j++ {
+			ii = append(ii, j)
+		}
+		pos = start + n
+	}
+	return matched, ii
+}
+
+func matchLogLine(raw []byte, rx *regexp.Regexp, needleLower string, invert bool) (keep bool, ii []int) {
+	if needleLower != "" && isASCIIBytes(raw) {
+		if invert {
+			return asciiFoldIndex(raw, needleLower) < 0, nil
+		}
+		return appendASCIIMatches(raw, needleLower)
+	}
+	if invert {
+		return !rx.Match(raw), nil
+	}
+	locs := rx.FindAllIndex(raw, -1)
+	if locs == nil {
+		return false, nil
+	}
+	if len(locs) > 0 {
+		ii = make([]int, 0, locs[len(locs)-1][1]-locs[0][0])
+		for _, loc := range locs {
+			for j := loc[0]; j < loc[1]; j++ {
+				ii = append(ii, j)
+			}
+		}
+	}
+	return true, ii
+}
+
 func (l *LogItems) filterLogs(index int, q string, showTime bool) (matches []int, indices [][]int, err error) {
 	var invert bool
 	if internal.IsInverseSelector(q) {
@@ -290,7 +392,14 @@ func (l *LogItems) filterLogs(index int, q string, showTime bool) (matches []int
 	l.mx.Lock()
 	defer l.mx.Unlock()
 
-	rx, err := l.compiledRX(`(?i)` + q)
+	var (
+		rx          *regexp.Regexp
+		needleLower string
+	)
+	if isASCIILiteral(q) {
+		needleLower = strings.ToLower(q)
+	}
+	rx, err = l.compiledRX(`(?i)` + q)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -305,20 +414,11 @@ func (l *LogItems) filterLogs(index int, q string, showTime bool) (matches []int
 		item := l.at(index + i)
 		bb.Reset()
 		item.Render(l.podColorFor(item.ID()), showTime, &bb)
-		locs := rx.FindAllIndex(bb.Bytes(), -1)
-		if (locs != nil) == invert {
+		keep, ii := matchLogLine(bb.Bytes(), rx, needleLower, invert)
+		if !keep {
 			continue
 		}
 		matches = append(matches, i)
-		var ii []int
-		if len(locs) > 0 {
-			ii = make([]int, 0, locs[len(locs)-1][1]-locs[0][0])
-			for _, loc := range locs {
-				for j := loc[0]; j < loc[1]; j++ {
-					ii = append(ii, j)
-				}
-			}
-		}
 		indices = append(indices, ii)
 	}
 	return matches, indices, nil
@@ -334,7 +434,14 @@ func (l *LogItems) filterLogLines(index int, q string, showTime bool) (lines [][
 	l.mx.Lock()
 	defer l.mx.Unlock()
 
-	rx, err := l.compiledRX(`(?i)` + q)
+	var (
+		rx          *regexp.Regexp
+		needleLower string
+	)
+	if isASCIILiteral(q) {
+		needleLower = strings.ToLower(q)
+	}
+	rx, err = l.compiledRX(`(?i)` + q)
 	if err != nil {
 		return nil, nil, false, err
 	}
@@ -350,22 +457,13 @@ func (l *LogItems) filterLogLines(index int, q string, showTime bool) (lines [][
 		bb.Reset()
 		item.Render(l.podColorFor(item.ID()), showTime, &bb)
 		raw := bb.Bytes()
-		locs := rx.FindAllIndex(raw, -1)
-		if (locs != nil) == invert {
+		keep, ii := matchLogLine(raw, rx, needleLower, invert)
+		if !keep {
 			continue
 		}
 		cp := make([]byte, len(raw))
 		copy(cp, raw)
 		lines = append(lines, cp)
-		var ii []int
-		if len(locs) > 0 {
-			ii = make([]int, 0, locs[len(locs)-1][1]-locs[0][0])
-			for _, loc := range locs {
-				for j := loc[0]; j < loc[1]; j++ {
-					ii = append(ii, j)
-				}
-			}
-		}
 		indices = append(indices, ii)
 	}
 	return lines, indices, true, nil

@@ -151,22 +151,24 @@ func (r *RowEvents) ExtractHeaderLabels(labelCol int) []string {
 
 // Labelize converts labels into a row event.
 func (r *RowEvents) Labelize(cols []int, labelCol int, labels []string) *RowEvents {
-	out := make([]RowEvent, 0, len(r.events))
-	for _, re := range r.events {
-		out = append(out, re.Labelize(cols, labelCol, labels))
+	out := NewRowEvents(len(r.events))
+	for i := range r.events {
+		ev := r.events[i].Labelize(cols, labelCol, labels)
+		out.Add(&ev)
 	}
 
-	return NewRowEventsWithEvts(out...)
+	return out
 }
 
 // Customize returns custom row events based on columns layout.
 func (r *RowEvents) Customize(cols []int) *RowEvents {
-	ee := make([]RowEvent, 0, len(cols))
-	for _, re := range r.events {
-		ee = append(ee, re.Customize(cols))
+	out := NewRowEvents(len(r.events))
+	for i := range r.events {
+		ev := r.events[i].Customize(cols)
+		out.Add(&ev)
 	}
 
-	return NewRowEventsWithEvts(ee...)
+	return out
 }
 
 // Diff returns true if the event changed.
@@ -185,12 +187,57 @@ func (r *RowEvents) Diff(re *RowEvents, ageCol int) bool {
 
 // Clone returns a deep copy.
 func (r *RowEvents) Clone() *RowEvents {
-	re := make([]RowEvent, 0, len(r.events))
-	for _, e := range r.events {
-		re = append(re, e.Clone())
+	n := len(r.events)
+	out := &RowEvents{
+		events: make([]RowEvent, n),
+		index:  make(reIndex, n),
+	}
+	if n == 0 {
+		return out
 	}
 
-	return NewRowEventsWithEvts(re...)
+	var totalFields, totalDeltas int
+	for i := range r.events {
+		totalFields += len(r.events[i].Row.Fields)
+		totalDeltas += len(r.events[i].Deltas)
+	}
+	var fieldSlab []string
+	if totalFields > 0 {
+		fieldSlab = make([]string, totalFields)
+	}
+	var deltaSlab []string
+	if totalDeltas > 0 {
+		deltaSlab = make([]string, totalDeltas)
+	}
+
+	var fOff, dOff int
+	for i := range r.events {
+		src := &r.events[i]
+		var fields Fields
+		if nf := len(src.Row.Fields); nf > 0 {
+			fields = fieldSlab[fOff : fOff+nf : fOff+nf]
+			copy(fields, src.Row.Fields)
+			fOff += nf
+		}
+		var deltas DeltaRow
+		if nd := len(src.Deltas); nd > 0 {
+			deltas = deltaSlab[dOff : dOff+nd : dOff+nd]
+			copy(deltas, src.Deltas)
+			dOff += nd
+		}
+		out.events[i] = RowEvent{
+			Kind: src.Kind,
+			Row: Row{
+				ID:     src.Row.ID,
+				Fields: fields,
+				Age:    src.Row.Age,
+			},
+			Deltas: deltas,
+		}
+		out.index[src.Row.ID] = i
+	}
+
+	return out
 }
 
 // Upsert add or update a row if it exists.
@@ -204,6 +251,9 @@ func (r *RowEvents) Upsert(re *RowEvent) {
 
 // DeleteBatch removes multiple elements by id with a single reindex.
 func (r *RowEvents) DeleteBatch(fqns []string) {
+	if len(fqns) == 0 {
+		return
+	}
 	victims := make(map[int]struct{}, len(fqns))
 	for _, fqn := range fqns {
 		if idx, ok := r.FindIndex(fqn); ok {
@@ -235,9 +285,7 @@ func (r *RowEvents) Empty() bool {
 // Clear delete all row events.
 func (r *RowEvents) Clear() {
 	r.events = r.events[:0]
-	for k := range r.index {
-		delete(r.index, k)
-	}
+	clear(r.index)
 }
 
 func (r *RowEvents) Range(f ReRangeFn) {

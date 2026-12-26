@@ -3,7 +3,7 @@
 
 package model1
 
-import "reflect"
+import "slices"
 
 // DeltaRow represents a collection of row deltas between old and new row.
 type DeltaRow []string
@@ -20,6 +20,22 @@ func NewDeltaRow(o, n Row, h Header) DeltaRow {
 		}
 	}
 
+	return deltas
+}
+
+func newDeltaRowIfChanged(o, n Row, h Header) DeltaRow {
+	var deltas DeltaRow
+	for i, old := range o.Fields {
+		if i >= len(n.Fields) {
+			continue
+		}
+		if old != "" && old != n.Fields[i] && !h.IsTimeCol(i) {
+			if deltas == nil {
+				deltas = make(DeltaRow, len(o.Fields))
+			}
+			deltas[i] = old
+		}
+	}
 	return deltas
 }
 
@@ -47,17 +63,17 @@ func (d DeltaRow) Diff(r DeltaRow, ageCol int) bool {
 	}
 
 	if ageCol < 0 || ageCol >= len(d) {
-		return !reflect.DeepEqual(d, r)
+		return !slices.Equal(d, r)
 	}
 
-	if !reflect.DeepEqual(d[:ageCol], r[:ageCol]) {
+	if !slices.Equal(d[:ageCol], r[:ageCol]) {
 		return true
 	}
 	if ageCol+1 >= len(d) {
 		return false
 	}
 
-	return !reflect.DeepEqual(d[ageCol+1:], r[ageCol+1:])
+	return !slices.Equal(d[ageCol+1:], r[ageCol+1:])
 }
 
 // Customize returns a subset of deltas.
@@ -92,6 +108,9 @@ func (d DeltaRow) IsBlank() bool {
 
 // Clone returns a delta copy.
 func (d DeltaRow) Clone() DeltaRow {
+	if len(d) == 0 {
+		return nil
+	}
 	res := make(DeltaRow, len(d))
 	copy(res, d)
 
