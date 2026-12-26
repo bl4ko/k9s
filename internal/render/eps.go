@@ -8,11 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	discoveryv1 "k8s.io/api/discovery/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultEPsHeader = model1.Header{
@@ -48,28 +45,25 @@ func (e EndpointSlice) Render(o any, ns string, row *model1.Row) error {
 	return err
 }
 
-func (e EndpointSlice) defaultRow(o any, ns string, r *model1.Row) error {
+func (e EndpointSlice) defaultRow(o any, _ string, r *model1.Row) error {
 	raw, ok := o.(*unstructured.Unstructured)
 	if !ok {
 		return fmt.Errorf("expected Unstructured, but got %T", o)
 	}
-	var eps discoveryv1.EndpointSlice
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &eps)
-	if err != nil {
-		return err
-	}
 
-	r.ID = client.MetaFQN(&eps.ObjectMeta)
-	r.Fields = make(model1.Fields, 0, len(e.Header(ns)))
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		eps.Namespace,
-		eps.Name,
-		string(eps.AddressType),
-		toPorts(eps.Ports),
-		toEPss(eps.Endpoints),
-		ToAge(eps.GetCreationTimestamp()),
+		ns,
+		name,
+		strField(raw.Object, "addressType"),
+		toPortsAny(sliceField(raw.Object, "ports")),
+		toEPssAny(sliceField(raw.Object, "endpoints")),
+		ToAge(ts),
 	}
-	stashAge(r, eps.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }
@@ -77,28 +71,40 @@ func (e EndpointSlice) defaultRow(o any, ns string, r *model1.Row) error {
 // ----------------------------------------------------------------------------
 // Helpers...
 
-func toEPss(ee []discoveryv1.Endpoint) string {
+func toEPssAny(ee []any) string {
 	if len(ee) == 0 {
 		return UnsetValue
 	}
 
 	aa := make([]string, 0, len(ee))
-	for _, e := range ee {
-		aa = append(aa, e.Addresses...)
+	for _, item := range ee {
+		em, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		for _, a := range sliceField(em, "addresses") {
+			if s, ok := a.(string); ok {
+				aa = append(aa, s)
+			}
+		}
 	}
 
 	return strings.Join(aa, ",")
 }
 
-func toPorts(ee []discoveryv1.EndpointPort) string {
+func toPortsAny(ee []any) string {
 	if len(ee) == 0 {
 		return UnsetValue
 	}
 
 	aa := make([]string, 0, len(ee))
-	for _, e := range ee {
-		if e.Port != nil {
-			aa = append(aa, strconv.Itoa(int(*e.Port)))
+	for _, item := range ee {
+		pm, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if port, ok := int64Field(pm, "port"); ok {
+			aa = append(aa, strconv.FormatInt(port, 10))
 		}
 	}
 

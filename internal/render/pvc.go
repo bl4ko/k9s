@@ -6,11 +6,9 @@ package render
 import (
 	"fmt"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultPVCHeader = model1.Header{
@@ -57,45 +55,45 @@ func (p PersistentVolumeClaim) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (p PersistentVolumeClaim) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var pvc v1.PersistentVolumeClaim
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &pvc)
-	if err != nil {
-		return err
-	}
+	spec := mapField(raw.Object, "spec")
+	stMap := mapField(raw.Object, "status")
 
-	phase := pvc.Status.Phase
-	if pvc.DeletionTimestamp != nil {
+	phase := strField(stMap, "phase")
+	if raw.GetDeletionTimestamp() != nil {
 		phase = "Terminating"
 	}
 
-	storage := pvc.Spec.Resources.Requests[v1.ResourceStorage]
+	volumeName := strField(spec, "volumeName")
 	var capacity, accessModes string
-	if pvc.Spec.VolumeName != "" {
-		accessModes = accessMode(pvc.Status.AccessModes)
-		storage = pvc.Status.Capacity[v1.ResourceStorage]
-		capacity = storage.String()
-	}
-	class, found := pvc.Annotations[v1.BetaStorageClassAnnotation]
-	if !found {
-		if pvc.Spec.StorageClassName != nil {
-			class = *pvc.Spec.StorageClassName
-		}
+	if volumeName != "" {
+		accessModes = accessModeAny(sliceField(stMap, "accessModes"))
+		q := parseQuantityOrZero(strField(mapField(stMap, "capacity"), string(v1.ResourceStorage)))
+		capacity = q.String()
 	}
 
-	r.ID = client.MetaFQN(&pvc.ObjectMeta)
+	ann := nestedMap(raw.Object, "metadata", "annotations")
+	class, found := ann[v1.BetaStorageClassAnnotation].(string)
+	if !found {
+		class = strField(spec, "storageClassName")
+	}
+
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		pvc.Namespace,
-		pvc.Name,
-		string(phase),
-		pvc.Spec.VolumeName,
+		ns,
+		name,
+		phase,
+		volumeName,
 		capacity,
 		accessModes,
 		class,
-		mapToStr(pvc.Labels),
-		AsStatus(p.diagnose(string(phase))),
-		ToAge(pvc.GetCreationTimestamp()),
+		rawLabelsStr(raw),
+		AsStatus(p.diagnose(phase)),
+		ToAge(ts),
 	}
-	stashAge(r, pvc.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }

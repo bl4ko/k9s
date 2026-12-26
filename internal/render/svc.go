@@ -5,15 +5,13 @@ package render
 
 import (
 	"fmt"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // Header returns a header row.
@@ -59,26 +57,27 @@ func (s Service) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (s Service) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var svc v1.Service
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &svc)
-	if err != nil {
-		return err
-	}
+	spec := mapField(raw.Object, "spec")
+	stMap := mapField(raw.Object, "status")
+	svcType := v1.ServiceType(strField(spec, "type"))
 
-	r.ID = client.MetaFQN(&svc.ObjectMeta)
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		svc.Namespace,
-		svc.Name,
-		string(svc.Spec.Type),
-		toIP(svc.Spec.ClusterIP),
-		toIPs(svc.Spec.Type, getSvcExtIPS(&svc)),
-		mapToStr(svc.Spec.Selector),
-		ToPorts(svc.Spec.Ports),
-		mapToStr(svc.Labels),
+		ns,
+		name,
+		string(svcType),
+		toIP(strField(spec, "clusterIP")),
+		toIPs(svcType, getSvcExtIPS(svcType, spec, stMap)),
+		anyMapToStr(mapField(spec, "selector")),
+		unstructuredSvcPorts(sliceField(spec, "ports")),
+		rawLabelsStr(raw),
 		AsStatus(s.diagnose()),
-		ToAge(svc.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(r, svc.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }
@@ -97,38 +96,46 @@ func toIP(ip string) string {
 	return ip
 }
 
-func getSvcExtIPS(svc *v1.Service) []string {
-	results := []string{}
-
-	switch svc.Spec.Type {
+func getSvcExtIPS(svcType v1.ServiceType, spec, stMap map[string]any) []string {
+	switch svcType {
 	case v1.ServiceTypeNodePort, v1.ServiceTypeClusterIP:
-		return svc.Spec.ExternalIPs
+		return strSliceField(spec, "externalIPs")
 	case v1.ServiceTypeLoadBalancer:
-		lbIps := lbIngressIP(svc.Status.LoadBalancer)
-		if len(svc.Spec.ExternalIPs) > 0 {
+		lbIps := lbIngressIP(nestedMap(stMap, "loadBalancer"))
+		extIPs := strSliceField(spec, "externalIPs")
+		if len(extIPs) > 0 {
 			if lbIps != "" {
+				results := make([]string, 0, 1+len(extIPs))
 				results = append(results, lbIps)
+				return append(results, extIPs...)
 			}
-			return append(results, svc.Spec.ExternalIPs...)
+			return extIPs
 		}
 		if lbIps != "" {
-			results = append(results, lbIps)
+			return []string{lbIps}
 		}
 	case v1.ServiceTypeExternalName:
-		results = append(results, svc.Spec.ExternalName)
+		return []string{strField(spec, "externalName")}
 	}
 
-	return results
+	return nil
 }
 
-func lbIngressIP(s v1.LoadBalancerStatus) string {
-	ingress := s.Ingress
-	result := []string{}
-	for i := range ingress {
-		if ingress[i].IP != "" {
-			result = append(result, ingress[i].IP)
-		} else if ingress[i].Hostname != "" {
-			result = append(result, ingress[i].Hostname)
+func lbIngressIP(lb map[string]any) string {
+	ingress := sliceField(lb, "ingress")
+	if len(ingress) == 0 {
+		return ""
+	}
+	result := make([]string, 0, len(ingress))
+	for _, item := range ingress {
+		im, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if ip := strField(im, "ip"); ip != "" {
+			result = append(result, ip)
+		} else if host := strField(im, "hostname"); host != "" {
+			result = append(result, host)
 		}
 	}
 
@@ -142,9 +149,44 @@ func toIPs(svcType v1.ServiceType, ips []string) string {
 		}
 		return ""
 	}
-	sort.Strings(ips)
+	if len(ips) == 1 {
+		return ips[0]
+	}
+	slices.Sort(ips)
 
 	return strings.Join(ips, ",")
+}
+
+func unstructuredSvcPorts(pp []any) string {
+	if len(pp) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.Grow(len(pp) * 16)
+	for i, item := range pp {
+		pm, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if i > 0 {
+			b.WriteByte(' ')
+		}
+		if name := strField(pm, "name"); name != "" {
+			b.WriteString(name)
+			b.WriteByte(':')
+		}
+		port, _ := int64Field(pm, "port")
+		nodePort, _ := int64Field(pm, "nodePort")
+		b.WriteString(strconv.FormatInt(port, 10))
+		b.WriteString("►")
+		b.WriteString(strconv.FormatInt(nodePort, 10))
+		if proto := strField(pm, "protocol"); proto != "TCP" {
+			b.WriteString("╱")
+			b.WriteString(proto)
+		}
+	}
+
+	return b.String()
 }
 
 // ToPorts returns service ports as a string.

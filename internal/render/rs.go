@@ -8,12 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/rivo/tview"
-	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // ReplicaSet renders a K8s ReplicaSet to screen.
@@ -63,48 +60,46 @@ func (r ReplicaSet) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (r ReplicaSet) defaultRow(raw *unstructured.Unstructured, row *model1.Row) error {
-	var rs appsv1.ReplicaSet
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &rs)
-	if err != nil {
-		return err
-	}
+	spec := mapField(raw.Object, "spec")
+	status := mapField(raw.Object, "status")
 
-	var (
-		cc        = rs.Spec.Template.Spec.Containers
-		cos, imgs = make([]string, 0, len(cc)), make([]string, 0, len(cc))
-	)
-	for i := range cc {
-		cos, imgs = append(cos, cc[i].Name), append(imgs, cc[i].Image)
-	}
+	desired, _ := int32Field(spec, "replicas")
+	replicas, _ := int32Field(status, "replicas")
+	ready, _ := int32Field(status, "readyReplicas")
 
-	row.ID = client.MetaFQN(&rs.ObjectMeta)
+	cos, imgs := unstructuredContainerNamesAndImages(nestedMap(spec, "template", "spec"), false)
+
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	row.ID = metaFQN(ns, name)
 	row.Fields = model1.Fields{
-		rs.Namespace,
-		rs.Name,
-		strconv.Itoa(int(*rs.Spec.Replicas)),
-		strconv.Itoa(int(rs.Status.Replicas)),
-		strconv.Itoa(int(rs.Status.ReadyReplicas)),
+		ns,
+		name,
+		strconv.Itoa(int(desired)),
+		strconv.Itoa(int(replicas)),
+		strconv.Itoa(int(ready)),
 		strings.Join(cos, ","),
 		strings.Join(imgs, ","),
-		mapToStr(rs.Labels),
-		AsStatus(r.diagnose(&rs)),
-		ToAge(rs.GetCreationTimestamp()),
+		rawLabelsStr(raw),
+		AsStatus(r.diagnose(desired, replicas, ready)),
+		ToAge(ts),
 	}
-	stashAge(row, rs.GetCreationTimestamp())
+	stashAge(row, ts)
 
 	return nil
 }
 
-func (ReplicaSet) diagnose(rs *appsv1.ReplicaSet) error {
-	if rs.Status.Replicas != rs.Status.ReadyReplicas {
-		if rs.Status.Replicas == 0 {
-			return fmt.Errorf("did not phase down correctly expecting 0 replicas but got %d", rs.Status.ReadyReplicas)
+func (ReplicaSet) diagnose(want, replicas, ready int32) error {
+	if replicas != ready {
+		if replicas == 0 {
+			return fmt.Errorf("did not phase down correctly expecting 0 replicas but got %d", ready)
 		}
-		return fmt.Errorf("mismatch desired(%d) vs ready(%d)", rs.Status.Replicas, rs.Status.ReadyReplicas)
+		return fmt.Errorf("mismatch desired(%d) vs ready(%d)", replicas, ready)
 	}
 	// Pods that were never created leave status at 0, so compare against spec.
-	if want := *rs.Spec.Replicas; rs.Status.ReadyReplicas < want {
-		return fmt.Errorf("want %d replicas got %d ready", want, rs.Status.ReadyReplicas)
+	if ready < want {
+		return fmt.Errorf("want %d replicas got %d ready", want, ready)
 	}
 
 	return nil

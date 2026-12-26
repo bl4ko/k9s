@@ -7,12 +7,9 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/rivo/tview"
-	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultDSHeader = model1.Header{
@@ -56,28 +53,31 @@ func (d DaemonSet) Render(o any, _ string, row *model1.Row) error {
 	return err
 }
 
-// defaultRow populates the row fields with Deployment data.
 func (d DaemonSet) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var ds appsv1.DaemonSet
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &ds)
-	if err != nil {
-		return err
-	}
+	status := mapField(raw.Object, "status")
+	desired, _ := int32Field(status, "desiredNumberScheduled")
+	current, _ := int32Field(status, "currentNumberScheduled")
+	ready, _ := int32Field(status, "numberReady")
+	updated, _ := int32Field(status, "updatedNumberScheduled")
+	available, _ := int32Field(status, "numberAvailable")
 
-	r.ID = client.MetaFQN(&ds.ObjectMeta)
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		ds.Namespace,
-		ds.Name,
-		strconv.Itoa(int(ds.Status.DesiredNumberScheduled)),
-		strconv.Itoa(int(ds.Status.CurrentNumberScheduled)),
-		strconv.Itoa(int(ds.Status.NumberReady)),
-		strconv.Itoa(int(ds.Status.UpdatedNumberScheduled)),
-		strconv.Itoa(int(ds.Status.NumberAvailable)),
-		mapToStr(ds.Labels),
-		AsStatus(d.diagnose(ds.Status.DesiredNumberScheduled, ds.Status.NumberReady)),
-		ToAge(ds.GetCreationTimestamp()),
+		ns,
+		name,
+		strconv.Itoa(int(desired)),
+		strconv.Itoa(int(current)),
+		strconv.Itoa(int(ready)),
+		strconv.Itoa(int(updated)),
+		strconv.Itoa(int(available)),
+		rawLabelsStr(raw),
+		AsStatus(d.diagnose(desired, ready)),
+		ToAge(ts),
 	}
-	stashAge(r, ds.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }

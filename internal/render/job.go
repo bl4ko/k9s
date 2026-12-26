@@ -8,12 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	batchv1 "k8s.io/api/batch/v1"
-	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/duration"
 )
 
@@ -58,39 +54,43 @@ func (j Job) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (j Job) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var job batchv1.Job
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &job)
-	if err != nil {
-		return err
-	}
-	ready := toCompletion(&job.Spec, &job.Status)
+	spec := mapField(raw.Object, "spec")
+	status := mapField(raw.Object, "status")
 
-	cc, ii := toContainers(&job.Spec.Template.Spec)
+	completions, hasCompletions := int32Field(spec, "completions")
+	parallelism, hasParallelism := int32Field(spec, "parallelism")
+	succeeded, _ := int32Field(status, "succeeded")
+	failed, _ := int32Field(status, "failed")
 
-	r.ID = client.MetaFQN(&job.ObjectMeta)
+	cc, ii := jobContainers(nestedMap(spec, "template", "spec"))
+
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		job.Namespace,
-		job.Name,
-		ready,
-		toDuration(&job.Status),
-		jobSelector(&job.Spec),
+		ns,
+		name,
+		jobCompletion(completions, hasCompletions, parallelism, hasParallelism, succeeded),
+		jobDuration(status),
+		unstructuredJobSelector(spec),
 		cc,
 		ii,
-		AsStatus(j.diagnose(&job.Spec, &job.Status)),
-		ToAge(job.GetCreationTimestamp()),
+		AsStatus(j.diagnose(completions, hasCompletions, succeeded, failed)),
+		ToAge(ts),
 	}
-	stashAge(r, job.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }
 
-func (Job) diagnose(spec *batchv1.JobSpec, status *batchv1.JobStatus) error {
+func (Job) diagnose(completions int32, hasCompletions bool, succeeded, failed int32) error {
 	want := int32(1)
-	if spec.Completions != nil {
-		want = *spec.Completions
+	if hasCompletions {
+		want = completions
 	}
-	if status.Succeeded < want && status.Failed > 0 {
-		return fmt.Errorf("%d pods failed", status.Failed)
+	if succeeded < want && failed > 0 {
+		return fmt.Errorf("%d pods failed", failed)
 	}
 
 	return nil
@@ -101,53 +101,32 @@ func (Job) diagnose(spec *batchv1.JobSpec, status *batchv1.JobStatus) error {
 
 const maxShow = 2
 
-func toContainers(p *v1.PodSpec) (containers, images string) {
-	cc, ii := parseContainers(p.InitContainers)
-	cn, ci := parseContainers(p.Containers)
-
-	cc, ii = append(cc, cn...), append(ii, ci...)
-
-	// Limit to 2 of each...
+func jobContainers(podSpec map[string]any) (containers, images string) {
+	cc, ii := unstructuredContainerNamesAndImages(podSpec, true)
 	if len(cc) > maxShow {
 		cc = append(cc[:2], "(+"+strconv.Itoa(len(cc)-maxShow)+")...")
 	}
 	if len(ii) > maxShow {
 		ii = append(ii[:2], "(+"+strconv.Itoa(len(ii)-maxShow)+")...")
 	}
-
 	return strings.Join(cc, ","), strings.Join(ii, ",")
 }
 
-func parseContainers(cos []v1.Container) (nn, ii []string) {
-	nn, ii = make([]string, 0, len(cos)), make([]string, 0, len(cos))
-	for i := range cos {
-		nn, ii = append(nn, cos[i].Name), append(ii, cos[i].Image)
+func jobCompletion(completions int32, hasCompletions bool, parallelism int32, hasParallelism bool, succeeded int32) string {
+	if hasCompletions {
+		return strconv.Itoa(int(succeeded)) + "/" + strconv.Itoa(int(completions))
 	}
-
-	return nn, ii
+	if !hasParallelism || parallelism <= 1 {
+		return strconv.Itoa(int(succeeded)) + "/1"
+	}
+	return strconv.Itoa(int(succeeded)) + "/1 of " + strconv.Itoa(int(parallelism))
 }
 
-func toCompletion(spec *batchv1.JobSpec, status *batchv1.JobStatus) (s string) {
-	if spec.Completions != nil {
-		return strconv.Itoa(int(status.Succeeded)) + "/" + strconv.Itoa(int(*spec.Completions))
-	}
-
-	if spec.Parallelism == nil {
-		return strconv.Itoa(int(status.Succeeded)) + "/1"
-	}
-
-	p := *spec.Parallelism
-	if p > 1 {
-		return strconv.Itoa(int(status.Succeeded)) + "/1 of " + strconv.Itoa(int(p))
-	}
-
-	return strconv.Itoa(int(status.Succeeded)) + "/1"
-}
-
-func toDuration(status *batchv1.JobStatus) string {
-	if status.StartTime == nil || status.CompletionTime == nil {
+func jobDuration(status map[string]any) string {
+	start, ok1 := rfc3339Time(strField(status, "startTime"))
+	end, ok2 := rfc3339Time(strField(status, "completionTime"))
+	if !ok1 || !ok2 {
 		return MissingValue
 	}
-
-	return duration.HumanDuration(status.CompletionTime.Sub(status.StartTime.Time))
+	return duration.HumanDuration(end.Sub(start.Time))
 }

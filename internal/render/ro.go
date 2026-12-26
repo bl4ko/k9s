@@ -6,11 +6,8 @@ package render
 import (
 	"fmt"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // Role renders a K8s Role to screen.
@@ -50,21 +47,18 @@ func (r Role) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (Role) defaultRow(raw *unstructured.Unstructured, row *model1.Row) error {
-	var ro rbacv1.Role
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &ro)
-	if err != nil {
-		return err
-	}
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
 
-	row.ID = client.MetaFQN(&ro.ObjectMeta)
+	row.ID = metaFQN(ns, name)
 	row.Fields = model1.Fields{
-		ro.Namespace,
-		ro.Name,
-		mapToStr(ro.Labels),
+		ns,
+		name,
+		rawLabelsStr(raw),
 		"",
-		ToAge(ro.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(row, ro.GetCreationTimestamp())
+	stashAge(row, ts)
 
 	return nil
 }

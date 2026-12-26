@@ -8,9 +8,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultCRBHeader = model1.Header{
@@ -52,24 +50,20 @@ func (c ClusterRoleBinding) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (ClusterRoleBinding) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var crb rbacv1.ClusterRoleBinding
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &crb)
-	if err != nil {
-		return err
-	}
+	kind, ss := renderSubjectsAny(sliceField(raw.Object, "subjects"))
+	name := raw.GetName()
+	ts := raw.GetCreationTimestamp()
 
-	kind, ss := renderSubjects(crb.Subjects)
-
-	r.ID = client.FQN("-", crb.Name)
+	r.ID = client.FQN("-", name)
 	r.Fields = model1.Fields{
-		crb.Name,
-		crb.RoleRef.Name,
+		name,
+		strField(mapField(raw.Object, "roleRef"), "name"),
 		kind,
 		ss,
-		mapToStr(crb.Labels),
-		ToAge(crb.GetCreationTimestamp()),
+		rawLabelsStr(raw),
+		ToAge(ts),
 	}
-	stashAge(r, crb.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }

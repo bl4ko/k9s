@@ -215,6 +215,7 @@ func (p *Pod) defaultRow(pwm *PodWithMetrics, row *model1.Row) error {
 	phase := p.Phase(dt, spec, st)
 
 	ns, n := pwm.Raw.GetNamespace(), pwm.Raw.GetName()
+	ts := pwm.Raw.GetCreationTimestamp()
 
 	row.ID = client.FQN(ns, n)
 	row.Fields = model1.Fields{
@@ -240,11 +241,11 @@ func (p *Pod) defaultRow(pwm *PodWithMetrics, row *model1.Row) error {
 		asNominated(st.NominatedNodeName),
 		asReadinessGate(spec, st),
 		p.mapQOS(st.QOSClass),
-		mapToStr(pwm.Raw.GetLabels()),
+		rawLabelsStr(pwm.Raw),
 		AsStatus(p.diagnose(phase, cReady, allCounts, ready, rgr, rgt)),
-		ToAge(pwm.Raw.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(row, pwm.Raw.GetCreationTimestamp())
+	stashAge(row, ts)
 
 	return nil
 }
@@ -344,17 +345,48 @@ func (p *PodWithMetrics) DeepCopyObject() runtime.Object {
 }
 
 func gatherPodMX(spec *v1.PodSpec, ccmx []mv1beta1.ContainerMetrics) (c, r metric) {
-	cc := make([]v1.Container, 0, len(spec.InitContainers)+len(spec.Containers))
-	cc = append(cc, filterSidecarCO(spec.InitContainers)...)
-	cc = append(cc, spec.Containers...)
+	var rcpu, rmem, rgpu, lcpu, lmem, lgpu resource.Quantity
+	addContainer := func(co *v1.Container) {
+		if rl := containerRequests(co); len(rl) > 0 {
+			if q := rl.Cpu(); q != nil {
+				rcpu.Add(*q)
+			}
+			if q := rl.Memory(); q != nil {
+				rmem.Add(*q)
+			}
+			if q, ok := findGPU(rl); ok {
+				rgpu.Add(q)
+			}
+		}
+		if limits := co.Resources.Limits; len(limits) > 0 {
+			if q := limits.Cpu(); q != nil {
+				lcpu.Add(*q)
+			}
+			if q := limits.Memory(); q != nil {
+				lmem.Add(*q)
+			}
+			if q, ok := findGPU(limits); ok {
+				lgpu.Add(q)
+			}
+		}
+	}
+	for i := range spec.InitContainers {
+		if isSideCarContainer(spec.InitContainers[i].RestartPolicy) {
+			addContainer(&spec.InitContainers[i])
+		}
+	}
+	for i := range spec.Containers {
+		addContainer(&spec.Containers[i])
+	}
 
-	rcpu, rmem, rgpu := cosRequests(cc)
 	r.cpu, r.mem, r.gpu = rcpu.MilliValue(), rmem.Value(), rgpu.Value()
-
-	lcpu, lmem, lgpu := cosLimits(cc)
 	r.lcpu, r.lmem, r.lgpu = lcpu.MilliValue(), lmem.Value(), lgpu.Value()
 
-	ccpu, cmem := currentRes(ccmx)
+	var ccpu, cmem resource.Quantity
+	for i := range ccmx {
+		ccpu.Add(*ccmx[i].Usage.Cpu())
+		cmem.Add(*ccmx[i].Usage.Memory())
+	}
 	c.cpu, c.mem = ccpu.MilliValue(), cmem.Value()
 
 	return
@@ -373,8 +405,8 @@ func cosLimits(cc []v1.Container) (cpuQ, memQ, gpuQ *resource.Quantity) {
 		if q := limits.Memory(); q != nil {
 			memQ.Add(*q)
 		}
-		if q := extractGPU(limits); q != nil {
-			gpuQ.Add(*q)
+		if q, ok := findGPU(limits); ok {
+			gpuQ.Add(q)
 		}
 	}
 
@@ -392,37 +424,28 @@ func cosRequests(cc []v1.Container) (cpuQ, memQ, gpuQ *resource.Quantity) {
 		if q := rl.Memory(); q != nil {
 			memQ.Add(*q)
 		}
-		if q := extractGPU(rl); q != nil {
-			gpuQ.Add(*q)
+		if q, ok := findGPU(rl); ok {
+			gpuQ.Add(q)
 		}
 	}
 
 	return
+}
+
+func findGPU(rl v1.ResourceList) (resource.Quantity, bool) {
+	for _, v := range config.KnownGPUVendors {
+		if q, ok := rl[v1.ResourceName(v)]; ok {
+			return q, true
+		}
+	}
+	return resource.Quantity{}, false
 }
 
 func extractGPU(rl v1.ResourceList) *resource.Quantity {
-	for _, v := range config.KnownGPUVendors {
-		if q, ok := rl[v1.ResourceName(v)]; ok {
-			return &q
-		}
+	if q, ok := findGPU(rl); ok {
+		return &q
 	}
-
 	return &resource.Quantity{Format: resource.DecimalSI}
-}
-
-func currentRes(ccmx []mv1beta1.ContainerMetrics) (cpuQ, memQ *resource.Quantity) {
-	cpuQ = new(resource.Quantity)
-	memQ = new(resource.Quantity)
-	if ccmx == nil {
-		return
-	}
-	for _, co := range ccmx {
-		c, m := co.Usage.Cpu(), co.Usage.Memory()
-		cpuQ.Add(*c)
-		memQ.Add(*m)
-	}
-
-	return
 }
 
 func (*Pod) mapQOS(class v1.PodQOSClass) string {
@@ -461,6 +484,9 @@ func (*Pod) ContainerStats(cc []v1.ContainerStatus) (readyCnt, terminatedCnt, re
 }
 
 func (*Pod) initContainerStats(cc []v1.Container, cos []v1.ContainerStatus) (ready, total, restart int) {
+	if len(cc) == 0 || len(cos) == 0 {
+		return 0, 0, 0
+	}
 	mm := make(map[string]v1.Container, len(cc))
 	for i := range cc {
 		mm[cc[i].Name] = cc[i]
@@ -554,11 +580,17 @@ func (*Pod) containerPhase(st *v1.PodStatus, status string) (string, bool) {
 }
 
 func (*Pod) initContainerPhase(spec *v1.PodSpec, pst *v1.PodStatus, status string) (string, bool) {
+	if len(pst.InitContainerStatuses) == 0 {
+		return status, false
+	}
 	count := len(spec.InitContainers)
-	sidecars := sets.New[string]()
+	var sidecars sets.Set[string]
 	for i := range spec.InitContainers {
 		co := spec.InitContainers[i]
 		if isSideCarContainer(co.RestartPolicy) {
+			if sidecars == nil {
+				sidecars = sets.New[string]()
+			}
 			sidecars.Insert(co.Name)
 		}
 	}

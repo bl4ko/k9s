@@ -8,9 +8,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // ClusterRole renders a K8s ClusterRole to screen.
@@ -48,21 +46,17 @@ func (p ClusterRole) Render(o any, _ string, row *model1.Row) error {
 	return err
 }
 
-// defaultRow populates the row fields with Deployment data.
 func (ClusterRole) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var cr rbacv1.ClusterRole
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &cr)
-	if err != nil {
-		return err
-	}
+	name := raw.GetName()
+	ts := raw.GetCreationTimestamp()
 
-	r.ID = client.FQN("-", cr.Name)
+	r.ID = client.FQN("-", name)
 	r.Fields = model1.Fields{
-		cr.Name,
-		mapToStr(cr.Labels),
-		ToAge(cr.GetCreationTimestamp()),
+		name,
+		rawLabelsStr(raw),
+		ToAge(ts),
 	}
-	stashAge(r, cr.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }

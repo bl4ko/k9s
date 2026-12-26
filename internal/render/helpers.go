@@ -5,7 +5,7 @@ package render
 
 import (
 	"log/slog"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -13,8 +13,8 @@ import (
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/bl4ko/k9s/internal/slogs"
-	"github.com/rivo/tview"
 	"github.com/mattn/go-runewidth"
+	"github.com/rivo/tview"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/duration"
 )
@@ -80,12 +80,26 @@ func asSelector(s *metav1.LabelSelector) string {
 
 // ToSelector flattens a map selector to a string selector.
 func toSelector(m map[string]string) string {
-	s := make([]string, 0, len(m))
-	for k, v := range m {
-		s = append(s, k+"="+v)
+	if len(m) == 0 {
+		return ""
 	}
-
-	return strings.Join(s, ",")
+	n := len(m) - 1
+	for k, v := range m {
+		n += len(k) + 1 + len(v)
+	}
+	var b strings.Builder
+	b.Grow(n)
+	first := true
+	for k, v := range m {
+		if !first {
+			b.WriteByte(',')
+		}
+		first = false
+		b.WriteString(k)
+		b.WriteByte('=')
+		b.WriteString(v)
+	}
+	return b.String()
 }
 
 // Blank checks if a collection is empty or all values are blank.
@@ -108,26 +122,34 @@ func join(ss []string, sep string) string {
 		return ss[0]
 	}
 
-	b := make([]string, 0, len(ss))
+	var count, n int
+	var single string
 	for _, s := range ss {
-		if s != "" {
-			b = append(b, s)
+		if s == "" {
+			continue
 		}
+		count++
+		single = s
+		n += len(s)
 	}
-	if len(b) == 0 {
+	if count == 0 {
 		return ""
 	}
-
-	n := len(sep) * (len(b) - 1)
-	for i := range b {
-		n += len(ss[i])
+	if count == 1 {
+		return single
 	}
 
 	var buff strings.Builder
-	buff.Grow(n)
-	buff.WriteString(b[0])
-	for _, s := range b[1:] {
-		buff.WriteString(sep)
+	buff.Grow(n + len(sep)*(count-1))
+	first := true
+	for _, s := range ss {
+		if s == "" {
+			continue
+		}
+		if !first {
+			buff.WriteString(sep)
+		}
+		first = false
 		buff.WriteString(s)
 	}
 
@@ -217,22 +239,32 @@ func mapToStr(m map[string]string) string {
 	if len(m) == 0 {
 		return ""
 	}
-
-	kk := make([]string, 0, len(m))
-	for k := range m {
-		kk = append(kk, k)
-	}
-	sort.Strings(kk)
-
-	bb := make([]byte, 0, 100)
-	for i, k := range kk {
-		bb = append(bb, k+"="+m[k]...)
-		if i < len(kk)-1 {
-			bb = append(bb, ',')
+	if len(m) == 1 {
+		for k, v := range m {
+			return k + "=" + v
 		}
 	}
 
-	return string(bb)
+	kk := make([]string, 0, len(m))
+	n := len(m) - 1
+	for k, v := range m {
+		kk = append(kk, k)
+		n += len(k) + 1 + len(v)
+	}
+	slices.Sort(kk)
+
+	var b strings.Builder
+	b.Grow(n)
+	for i, k := range kk {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(k)
+		b.WriteByte('=')
+		b.WriteString(m[k])
+	}
+
+	return b.String()
 }
 
 func toMu(v int64) string {

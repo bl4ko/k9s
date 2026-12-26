@@ -6,12 +6,10 @@ package render
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultSTSHeader = model1.Header{
@@ -56,30 +54,32 @@ func (s StatefulSet) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (s StatefulSet) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var sts appsv1.StatefulSet
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &sts)
-	if err != nil {
-		return err
-	}
+	spec := mapField(raw.Object, "spec")
+	status := mapField(raw.Object, "status")
 
-	var desired int32
-	if sts.Spec.Replicas != nil {
-		desired = *sts.Spec.Replicas
-	}
-	r.ID = client.MetaFQN(&sts.ObjectMeta)
+	desired, _ := int32Field(spec, "replicas")
+	replicas, _ := int32Field(status, "replicas")
+	ready, _ := int32Field(status, "readyReplicas")
+
+	cos, imgs := unstructuredContainerNamesAndImages(nestedMap(spec, "template", "spec"), true)
+
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		sts.Namespace,
-		sts.Name,
-		strconv.Itoa(int(sts.Status.ReadyReplicas)) + "/" + strconv.Itoa(int(desired)),
-		asSelector(sts.Spec.Selector),
-		na(sts.Spec.ServiceName),
-		podContainerNames(&sts.Spec.Template.Spec, true),
-		podImageNames(&sts.Spec.Template.Spec, true),
-		mapToStr(sts.Labels),
-		AsStatus(s.diagnose(desired, sts.Status.Replicas, sts.Status.ReadyReplicas)),
-		ToAge(sts.GetCreationTimestamp()),
+		ns,
+		name,
+		strconv.Itoa(int(ready)) + "/" + strconv.Itoa(int(desired)),
+		asSelector(unstructuredLabelSelector(mapField(spec, "selector"))),
+		na(strField(spec, "serviceName")),
+		strings.Join(cos, ","),
+		strings.Join(imgs, ","),
+		rawLabelsStr(raw),
+		AsStatus(s.diagnose(desired, replicas, ready)),
+		ToAge(ts),
 	}
-	stashAge(r, sts.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }

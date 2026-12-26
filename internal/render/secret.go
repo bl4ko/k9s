@@ -9,9 +9,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultSECHeader = model1.Header{
@@ -52,22 +50,19 @@ func (s Secret) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (Secret) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var sec v1.Secret
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &sec)
-	if err != nil {
-		return err
-	}
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
 
-	r.ID = client.FQN(sec.Namespace, sec.Name)
+	r.ID = client.FQN(ns, name)
 	r.Fields = model1.Fields{
-		sec.Namespace,
-		sec.Name,
-		string(sec.Type),
-		strconv.Itoa(len(sec.Data)),
+		ns,
+		name,
+		strField(raw.Object, "type"),
+		strconv.Itoa(len(mapField(raw.Object, "data"))),
 		"",
-		ToAge(raw.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(r, raw.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }

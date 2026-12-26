@@ -7,11 +7,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultSAHeader = model1.Header{
@@ -52,22 +49,19 @@ func (s ServiceAccount) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (ServiceAccount) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var sa v1.ServiceAccount
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &sa)
-	if err != nil {
-		return err
-	}
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
 
-	r.ID = client.MetaFQN(&sa.ObjectMeta)
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		sa.Namespace,
-		sa.Name,
-		strconv.Itoa(len(sa.Secrets)),
-		mapToStr(sa.Labels),
+		ns,
+		name,
+		strconv.Itoa(len(sliceField(raw.Object, "secrets"))),
+		rawLabelsStr(raw),
 		"",
-		ToAge(sa.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(r, sa.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }

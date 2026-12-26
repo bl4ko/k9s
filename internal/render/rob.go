@@ -7,11 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultROBHeader = model1.Header{
@@ -54,26 +52,22 @@ func (r RoleBinding) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (RoleBinding) defaultRow(raw *unstructured.Unstructured, row *model1.Row) error {
-	var rb rbacv1.RoleBinding
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &rb)
-	if err != nil {
-		return err
-	}
+	kind, ss := renderSubjectsAny(sliceField(raw.Object, "subjects"))
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
 
-	kind, ss := renderSubjects(rb.Subjects)
-
-	row.ID = client.MetaFQN(&rb.ObjectMeta)
+	row.ID = metaFQN(ns, name)
 	row.Fields = model1.Fields{
-		rb.Namespace,
-		rb.Name,
-		rb.RoleRef.Name,
+		ns,
+		name,
+		strField(mapField(raw.Object, "roleRef"), "name"),
 		kind,
 		ss,
-		mapToStr(rb.Labels),
+		rawLabelsStr(raw),
 		"",
-		ToAge(rb.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(row, rb.GetCreationTimestamp())
+	stashAge(row, ts)
 
 	return nil
 }
@@ -81,15 +75,19 @@ func (RoleBinding) defaultRow(raw *unstructured.Unstructured, row *model1.Row) e
 // ----------------------------------------------------------------------------
 // Helpers...
 
-func renderSubjects(ss []rbacv1.Subject) (kind, subjects string) {
+func renderSubjectsAny(ss []any) (kind, subjects string) {
 	if len(ss) == 0 {
 		return NAValue, ""
 	}
 
 	tt := make([]string, 0, len(ss))
-	for _, s := range ss {
-		kind = toSubjectAlias(s.Kind)
-		tt = append(tt, s.Name)
+	for _, item := range ss {
+		sm, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		kind = toSubjectAlias(strField(sm, "kind"))
+		tt = append(tt, strField(sm, "name"))
 	}
 	return kind, strings.Join(tt, ",")
 }

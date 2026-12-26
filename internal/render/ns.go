@@ -10,13 +10,11 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/gdamore/tcell/v2"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultNSHeader = model1.Header{
@@ -75,21 +73,19 @@ func (n Namespace) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (n Namespace) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var ns v1.Namespace
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &ns)
-	if err != nil {
-		return err
-	}
+	phase := v1.NamespacePhase(strField(mapField(raw.Object, "status"), "phase"))
+	name := raw.GetName()
+	ts := raw.GetCreationTimestamp()
 
-	r.ID = client.MetaFQN(&ns.ObjectMeta)
+	r.ID = metaFQN(raw.GetNamespace(), name)
 	r.Fields = model1.Fields{
-		ns.Name,
-		string(ns.Status.Phase),
-		mapToStr(ns.Labels),
-		AsStatus(n.diagnose(ns.Status.Phase)),
-		ToAge(ns.GetCreationTimestamp()),
+		name,
+		string(phase),
+		rawLabelsStr(raw),
+		AsStatus(n.diagnose(phase)),
+		ToAge(ts),
 	}
-	stashAge(r, ns.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }
@@ -101,14 +97,9 @@ func (n Namespace) Healthy(_ context.Context, o any) error {
 		slog.Error("Expected *Unstructured, but got", slogs.Type, fmt.Sprintf("%T", o))
 		return nil
 	}
-	var ns v1.Namespace
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(res.Object, &ns)
-	if err != nil {
-		slog.Error("Failed to convert Unstructured to Namespace", slogs.Type, fmt.Sprintf("%T", o), slog.String("error", err.Error()))
-		return nil
-	}
+	phase := v1.NamespacePhase(strField(mapField(res.Object, "status"), "phase"))
 
-	return n.diagnose(ns.Status.Phase)
+	return n.diagnose(phase)
 }
 
 func (Namespace) diagnose(phase v1.NamespacePhase) error {

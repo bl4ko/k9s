@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -109,40 +109,45 @@ func (n Node) Render(o any, _ string, row *model1.Row) error {
 	return err
 }
 
-// defaultRow populates the row fields with Deployment data.
 func (n Node) defaultRow(nwm *NodeWithMetrics, r *model1.Row) error {
-	var no v1.Node
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(nwm.Raw.Object, &no)
-	if err != nil {
-		return err
-	}
+	obj := nwm.Raw.Object
+	spec := mapField(obj, "spec")
+	stMap := mapField(obj, "status")
+	nodeInfo := mapField(stMap, "nodeInfo")
+	labelsMap := nestedMap(obj, "metadata", "labels")
 
-	iIP, eIP := getIPs(no.Status.Addresses)
+	iIP, eIP := nodeIPs(sliceField(stMap, "addresses"))
 	iIP, eIP = missing(iIP), missing(eIP)
 
-	c, a := gatherNodeMX(&no, nwm.MX)
+	c, a := gatherNodeMXAny(stMap, nwm.MX)
 
-	statuses := make(sort.StringSlice, 10)
-	status(no.Status.Conditions, no.Spec.Unschedulable, statuses)
-	sort.Sort(statuses)
-	roles := make(sort.StringSlice, 10)
-	nodeRoles(&no, roles)
-	sort.Sort(roles)
+	statuses := nodeStatuses(sliceField(stMap, "conditions"), boolField(spec, "unschedulable"))
+	if len(statuses) > 1 {
+		slices.Sort(statuses)
+	}
+	roles := nodeRoles(labelsMap)
+	if len(roles) > 1 {
+		slices.Sort(roles)
+	}
 
 	podCount := strconv.Itoa(nwm.PodCount)
-	if pc := nwm.PodCount; pc == -1 {
+	if nwm.PodCount == -1 {
 		podCount = NAValue
 	}
-	r.ID = client.FQN("", no.Name)
+
+	name := nwm.Raw.GetName()
+	ts := nwm.Raw.GetCreationTimestamp()
+
+	r.ID = client.FQN("", name)
 	r.Fields = model1.Fields{
-		no.Name,
-		join(statuses, ","),
-		join(roles, ","),
-		no.Status.NodeInfo.Architecture,
-		strconv.Itoa(len(no.Spec.Taints)),
-		no.Status.NodeInfo.KubeletVersion,
-		no.Status.NodeInfo.OSImage,
-		no.Status.NodeInfo.KernelVersion,
+		name,
+		strings.Join(statuses, ","),
+		strings.Join(roles, ","),
+		strField(nodeInfo, "architecture"),
+		strconv.Itoa(len(sliceField(spec, "taints"))),
+		strField(nodeInfo, "kubeletVersion"),
+		strField(nodeInfo, "osImage"),
+		strField(nodeInfo, "kernelVersion"),
 		iIP,
 		eIP,
 		podCount,
@@ -156,11 +161,11 @@ func (n Node) defaultRow(nwm *NodeWithMetrics, r *model1.Row) error {
 		toMu(c.gpu),
 		toMu(a.gpuShared),
 		toMu(c.gpuShared),
-		mapToStr(no.Labels),
+		anyMapToStr(labelsMap),
 		AsStatus(n.diagnose(statuses)),
-		ToAge(no.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(r, no.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }
@@ -172,14 +177,9 @@ func (n Node) Healthy(_ context.Context, o any) error {
 		slog.Error("Expected *NodeWithMetrics", slogs.Type, fmt.Sprintf("%T", o))
 		return nil
 	}
-	var no v1.Node
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(nwm.Raw.Object, &no)
-	if err != nil {
-		slog.Error("Failed to convert unstructured to Node", slogs.Error, err)
-		return nil
-	}
-	ss := make([]string, 10)
-	status(no.Status.Conditions, no.Spec.Unschedulable, ss)
+	spec := mapField(nwm.Raw.Object, "spec")
+	stMap := mapField(nwm.Raw.Object, "status")
+	ss := nodeStatuses(sliceField(stMap, "conditions"), boolField(spec, "unschedulable"))
 
 	return n.diagnose(ss)
 }
@@ -242,6 +242,45 @@ type metric struct {
 	lgpu           int64
 }
 
+func gatherNodeMXAny(stMap map[string]any, mx *mv1beta1.NodeMetrics) (c, a metric) {
+	alloc := mapField(stMap, "allocatable")
+	capMap := mapField(stMap, "capacity")
+
+	cpuQ := parseQuantityOrZero(strField(alloc, string(v1.ResourceCPU)))
+	memQ := parseQuantityOrZero(strField(alloc, string(v1.ResourceMemory)))
+	a.cpu = cpuQ.MilliValue()
+	a.mem = memQ.Value()
+	if mx != nil {
+		c.cpu = mx.Usage.Cpu().MilliValue()
+		c.mem = mx.Usage.Memory().Value()
+	}
+
+	a.gpu, a.gpuShared = extractNodeGPUAny(alloc)
+	c.gpu, c.gpuShared = extractNodeGPUAny(capMap)
+
+	return
+}
+
+func extractNodeGPUAny(rl map[string]any) (main, shared int64) {
+	if len(rl) == 0 {
+		return 0, 0
+	}
+	for _, v := range config.KnownGPUVendors {
+		if raw, ok := rl[v]; ok {
+			if s, ok := raw.(string); ok {
+				q := parseQuantityOrZero(s)
+				if strings.HasSuffix(v, "shared") {
+					shared = q.Value()
+				} else {
+					main = q.Value()
+				}
+			}
+		}
+	}
+
+	return main, shared
+}
+
 func gatherNodeMX(no *v1.Node, mx *mv1beta1.NodeMetrics) (c, a metric) {
 	a.cpu = no.Status.Allocatable.Cpu().MilliValue()
 	a.mem = no.Status.Allocatable.Memory().Value()
@@ -250,105 +289,103 @@ func gatherNodeMX(no *v1.Node, mx *mv1beta1.NodeMetrics) (c, a metric) {
 		c.mem = mx.Usage.Memory().Value()
 	}
 
-	gpu, gpuShared := extractNodeGPU(no.Status.Allocatable)
-	if gpu != nil {
-		a.gpu = gpu.Value()
+	if gpu, gpuShared := extractNodeGPU(no.Status.Allocatable); gpu != nil || gpuShared != nil {
+		if gpu != nil {
+			a.gpu = gpu.Value()
+		}
+		if gpuShared != nil {
+			a.gpuShared = gpuShared.Value()
+		}
 	}
-	if gpuShared != nil {
-		a.gpuShared = gpuShared.Value()
-	}
-	gpu, gpuShared = extractNodeGPU(no.Status.Capacity)
-	if gpu != nil {
-		c.gpu = gpu.Value()
-	}
-	if gpuShared != nil {
-		c.gpuShared = gpuShared.Value()
+	if gpu, gpuShared := extractNodeGPU(no.Status.Capacity); gpu != nil || gpuShared != nil {
+		if gpu != nil {
+			c.gpu = gpu.Value()
+		}
+		if gpuShared != nil {
+			c.gpuShared = gpuShared.Value()
+		}
 	}
 
 	return
 }
 
 func extractNodeGPU(rl v1.ResourceList) (main, shared *resource.Quantity) {
-	mm := make(map[string]*resource.Quantity, len(config.KnownGPUVendors))
 	for _, v := range config.KnownGPUVendors {
 		if q, ok := rl[v1.ResourceName(v)]; ok {
-			mm[v] = &q
-		}
-	}
-	for k, v := range mm {
-		if strings.HasSuffix(k, "shared") {
-			shared = v
-		} else {
-			main = v
+			if strings.HasSuffix(v, "shared") {
+				shared = &q
+			} else {
+				main = &q
+			}
 		}
 	}
 
 	return
 }
 
-func nodeRoles(node *v1.Node, res []string) {
-	index := 0
-	for k, v := range node.Labels {
+func nodeRoles(labels map[string]any) []string {
+	var res []string
+	for k, raw := range labels {
 		switch {
 		case strings.HasPrefix(k, labelNodeRolePrefix):
 			if role := strings.TrimPrefix(k, labelNodeRolePrefix); role != "" {
-				res[index] = role
-				index++
+				res = append(res, role)
 			}
-		case strings.HasSuffix(k, labelNodeRoleSuffix) && v != "":
-			res[index] = v
-			index++
+		case strings.HasSuffix(k, labelNodeRoleSuffix):
+			if v, _ := raw.(string); v != "" {
+				res = append(res, v)
+			}
 		}
-		if index >= len(res) {
+		if len(res) >= 10 {
 			break
 		}
 	}
-
-	if blank(res) {
-		res[index] = MissingValue
+	if len(res) == 0 {
+		return []string{MissingValue}
 	}
+	return res
 }
 
-func getIPs(addrs []v1.NodeAddress) (iIP, eIP string) {
-	for _, a := range addrs {
-		switch a.Type {
+func nodeIPs(addrs []any) (iIP, eIP string) {
+	for _, item := range addrs {
+		am, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		switch v1.NodeAddressType(strField(am, "type")) {
 		case v1.NodeExternalIP:
-			eIP = a.Address
+			eIP = strField(am, "address")
 		case v1.NodeInternalIP:
-			iIP = a.Address
-		case v1.NodeHostName, v1.NodeInternalDNS, v1.NodeExternalDNS:
+			iIP = strField(am, "address")
 		}
 	}
 
 	return
 }
 
-func status(conds []v1.NodeCondition, exempt bool, res []string) {
-	var index int
-	conditions := make(map[v1.NodeConditionType]*v1.NodeCondition, len(conds))
-	for n := range conds {
-		cond := conds[n]
-		conditions[cond.Type] = &cond
-	}
-
-	validConditions := []v1.NodeConditionType{v1.NodeReady}
-	for _, validCondition := range validConditions {
-		condition, ok := conditions[validCondition]
+func nodeStatuses(conds []any, exempt bool) []string {
+	res := make([]string, 0, 2)
+	var readyStatus string
+	var hasReady bool
+	for _, item := range conds {
+		cm, ok := item.(map[string]any)
 		if !ok {
 			continue
 		}
-		neg := ""
-		if condition.Status != v1.ConditionTrue {
-			neg = "Not"
+		if v1.NodeConditionType(strField(cm, "type")) == v1.NodeReady {
+			readyStatus = strField(cm, "status")
+			hasReady = true
 		}
-		res[index] = neg + string(condition.Type)
-		index++
 	}
-	if len(res) == 0 {
-		res[index] = "Unknown"
-		index++
+	if hasReady {
+		if v1.ConditionStatus(readyStatus) != v1.ConditionTrue {
+			res = append(res, "Not"+string(v1.NodeReady))
+		} else {
+			res = append(res, string(v1.NodeReady))
+		}
 	}
 	if exempt {
-		res[index] = "SchedulingDisabled"
+		res = append(res, "SchedulingDisabled")
 	}
+	return res
 }

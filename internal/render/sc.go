@@ -8,10 +8,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	storagev1 "k8s.io/api/storage/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/kubectl/pkg/util/storage"
 )
 
@@ -55,31 +52,30 @@ func (s StorageClass) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (s StorageClass) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var sc storagev1.StorageClass
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &sc)
-	if err != nil {
-		return err
-	}
+	obj := raw.Object
+	name := raw.GetName()
+	ts := raw.GetCreationTimestamp()
 
-	r.ID = client.FQN(client.ClusterScope, sc.Name)
+	r.ID = client.FQN(client.ClusterScope, name)
 	r.Fields = model1.Fields{
-		s.nameWithDefault(&sc.ObjectMeta),
-		sc.Provisioner,
-		strPtrToStr((*string)(sc.ReclaimPolicy)),
-		strPtrToStr((*string)(sc.VolumeBindingMode)),
-		boolPtrToStr(sc.AllowVolumeExpansion),
-		mapToStr(sc.Labels),
+		s.nameWithDefault(name, nestedMap(obj, "metadata", "annotations")),
+		strField(obj, "provisioner"),
+		strField(obj, "reclaimPolicy"),
+		strField(obj, "volumeBindingMode"),
+		boolToStr(boolField(obj, "allowVolumeExpansion")),
+		rawLabelsStr(raw),
 		"",
-		ToAge(sc.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(r, sc.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }
 
-func (StorageClass) nameWithDefault(meta *metav1.ObjectMeta) string {
-	if storage.IsDefaultAnnotationText(*meta) == "Yes" {
-		return meta.Name + " (default)"
+func (StorageClass) nameWithDefault(name string, ann map[string]any) string {
+	if strField(ann, storage.IsDefaultStorageClassAnnotation) == "true" ||
+		strField(ann, storage.BetaIsDefaultStorageClassAnnotation) == "true" {
+		return name + " (default)"
 	}
-	return meta.Name
+	return name
 }

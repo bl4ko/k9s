@@ -8,13 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
-	appsv1 "k8s.io/api/apps/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultDPHeader = model1.Header{
@@ -75,30 +72,30 @@ func (d Deployment) Render(o any, _ string, row *model1.Row) error {
 	return err
 }
 
-// defaultRow populates the row fields with Deployment data.
 func (d Deployment) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var dp appsv1.Deployment
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &dp)
-	if err != nil {
-		return err
-	}
+	spec := mapField(raw.Object, "spec")
+	status := mapField(raw.Object, "status")
 
-	var desired int32
-	if dp.Spec.Replicas != nil {
-		desired = *dp.Spec.Replicas
-	}
-	r.ID = client.MetaFQN(&dp.ObjectMeta)
+	desired, _ := int32Field(spec, "replicas")
+	replicas, _ := int32Field(status, "replicas")
+	updated, _ := int32Field(status, "updatedReplicas")
+	available, _ := int32Field(status, "availableReplicas")
+
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		dp.Namespace,
-		dp.Name,
-		strconv.Itoa(int(dp.Status.AvailableReplicas)) + "/" + strconv.Itoa(int(desired)),
-		strconv.Itoa(int(dp.Status.UpdatedReplicas)),
-		strconv.Itoa(int(dp.Status.AvailableReplicas)),
-		mapToStr(dp.Labels),
-		AsStatus(d.diagnose(desired, dp.Status.Replicas, dp.Status.AvailableReplicas)),
-		ToAge(dp.GetCreationTimestamp()),
+		ns,
+		name,
+		strconv.Itoa(int(available)) + "/" + strconv.Itoa(int(desired)),
+		strconv.Itoa(int(updated)),
+		strconv.Itoa(int(available)),
+		rawLabelsStr(raw),
+		AsStatus(d.diagnose(desired, replicas, available)),
+		ToAge(ts),
 	}
-	stashAge(r, dp.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }

@@ -8,12 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	batchv1 "k8s.io/api/batch/v1"
-	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultCJHeader = model1.Header{
@@ -60,86 +56,37 @@ func (c CronJob) Render(o any, _ string, row *model1.Row) error {
 	return err
 }
 
-// defaultRow populates the row fields with Deployment data.
 func (CronJob) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var cj batchv1.CronJob
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &cj)
-	if err != nil {
-		return err
-	}
+	spec := mapField(raw.Object, "spec")
+	status := mapField(raw.Object, "status")
 
 	lastScheduled := "<none>"
-	if cj.Status.LastScheduleTime != nil {
-		lastScheduled = ToAge(*cj.Status.LastScheduleTime)
+	if t, ok := rfc3339Time(strField(status, "lastScheduleTime")); ok {
+		lastScheduled = ToAge(t)
 	}
 
-	r.ID = client.MetaFQN(&cj.ObjectMeta)
+	jobSpec := nestedMap(spec, "jobTemplate", "spec")
+	cos, imgs := unstructuredContainerNamesAndImages(nestedMap(jobSpec, "template", "spec"), true)
+
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		cj.Namespace,
-		cj.Name,
-		cj.Spec.Schedule,
-		boolPtrToStr(cj.Spec.Suspend),
-		strconv.Itoa(len(cj.Status.Active)),
+		ns,
+		name,
+		strField(spec, "schedule"),
+		boolToStr(boolField(spec, "suspend")),
+		strconv.Itoa(len(sliceField(status, "active"))),
 		lastScheduled,
-		jobSelector(&cj.Spec.JobTemplate.Spec),
-		podContainerNames(&cj.Spec.JobTemplate.Spec.Template.Spec, true),
-		podImageNames(&cj.Spec.JobTemplate.Spec.Template.Spec, true),
-		mapToStr(cj.Labels),
+		unstructuredJobSelector(jobSpec),
+		strings.Join(cos, ","),
+		strings.Join(imgs, ","),
+		rawLabelsStr(raw),
 		"",
-		ToAge(cj.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(r, cj.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
-}
-
-// Helpers
-
-func jobSelector(spec *batchv1.JobSpec) string {
-	if spec.Selector == nil {
-		return MissingValue
-	}
-	if len(spec.Selector.MatchLabels) > 0 {
-		return mapToStr(spec.Selector.MatchLabels)
-	}
-	if len(spec.Selector.MatchExpressions) == 0 {
-		return ""
-	}
-
-	ss := make([]string, 0, len(spec.Selector.MatchExpressions))
-	for _, e := range spec.Selector.MatchExpressions {
-		ss = append(ss, e.String())
-	}
-
-	return strings.Join(ss, " ")
-}
-
-func podContainerNames(spec *v1.PodSpec, includeInit bool) string {
-	cc := make([]string, 0, len(spec.Containers)+len(spec.InitContainers))
-
-	if includeInit {
-		for i := range spec.InitContainers {
-			cc = append(cc, spec.InitContainers[i].Name)
-		}
-	}
-	for i := range spec.Containers {
-		cc = append(cc, spec.Containers[i].Name)
-	}
-
-	return strings.Join(cc, ",")
-}
-
-func podImageNames(spec *v1.PodSpec, includeInit bool) string {
-	cc := make([]string, 0, len(spec.Containers)+len(spec.InitContainers))
-
-	if includeInit {
-		for i := range spec.InitContainers {
-			cc = append(cc, spec.InitContainers[i].Image)
-		}
-	}
-	for i := range spec.Containers {
-		cc = append(cc, spec.Containers[i].Image)
-	}
-
-	return strings.Join(cc, ",")
 }

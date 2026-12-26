@@ -7,13 +7,9 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/rivo/tview"
-	v1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
 var defaultPDBHeader = model1.Header{
@@ -60,50 +56,51 @@ func (p PodDisruptionBudget) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (p PodDisruptionBudget) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var pdb v1.PodDisruptionBudget
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &pdb)
-	if err != nil {
-		return err
-	}
+	spec := mapField(raw.Object, "spec")
+	stMap := mapField(raw.Object, "status")
 
-	r.ID = client.MetaFQN(&pdb.ObjectMeta)
-	r.Fields = model1.Fields{
-		pdb.Namespace,
-		pdb.Name,
-		numbToStr(pdb.Spec.MinAvailable),
-		numbToStr(pdb.Spec.MaxUnavailable),
-		strconv.Itoa(int(pdb.Status.DisruptionsAllowed)),
-		strconv.Itoa(int(pdb.Status.CurrentHealthy)),
-		strconv.Itoa(int(pdb.Status.DesiredHealthy)),
-		strconv.Itoa(int(pdb.Status.ExpectedPods)),
-		mapToStr(pdb.Labels),
-		AsStatus(p.diagnose(&pdb)),
-		ToAge(pdb.GetCreationTimestamp()),
+	minAvail, ok := intOrStringField(spec, "minAvailable")
+	if !ok {
+		minAvail = NAValue
 	}
-	stashAge(r, pdb.GetCreationTimestamp())
+	maxUnavail, ok := intOrStringField(spec, "maxUnavailable")
+	if !ok {
+		maxUnavail = NAValue
+	}
+	disruptions, _ := int32Field(stMap, "disruptionsAllowed")
+	current, _ := int32Field(stMap, "currentHealthy")
+	desired, _ := int32Field(stMap, "desiredHealthy")
+	expected, _ := int32Field(stMap, "expectedPods")
+
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
+	r.Fields = model1.Fields{
+		ns,
+		name,
+		minAvail,
+		maxUnavail,
+		strconv.Itoa(int(disruptions)),
+		strconv.Itoa(int(current)),
+		strconv.Itoa(int(desired)),
+		strconv.Itoa(int(expected)),
+		rawLabelsStr(raw),
+		AsStatus(p.diagnose(desired, current)),
+		ToAge(ts),
+	}
+	stashAge(r, ts)
 
 	return nil
 }
 
-func (PodDisruptionBudget) diagnose(pdb *v1.PodDisruptionBudget) error {
+func (PodDisruptionBudget) diagnose(desired, current int32) error {
 	// The controller resolves ints and percentages of both minAvailable and
 	// maxUnavailable into DesiredHealthy, and leaves it at 0 when neither is
 	// set, so one comparison covers every budget.
-	if pdb.Status.DesiredHealthy > pdb.Status.CurrentHealthy {
-		return fmt.Errorf("expected %d but got %d", pdb.Status.DesiredHealthy, pdb.Status.CurrentHealthy)
+	if desired > current {
+		return fmt.Errorf("expected %d but got %d", desired, current)
 	}
 
 	return nil
-}
-
-// Helpers...
-
-func numbToStr(n *intstr.IntOrString) string {
-	if n == nil {
-		return NAValue
-	}
-	if n.Type == intstr.Int {
-		return strconv.Itoa(int(n.IntVal))
-	}
-	return n.StrVal
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -117,12 +118,18 @@ func (t *Table) defaultRow(row *metav1.TableRow, ns string, r *model1.Row) error
 			creationTs = m.GetCreationTimestamp()
 		}
 	case row.Object.Raw != nil:
-		var pm metav1.PartialObjectMetadata
+		var pm struct {
+			Metadata struct {
+				Namespace         string      `json:"namespace"`
+				Name              string      `json:"name"`
+				CreationTimestamp metav1.Time `json:"creationTimestamp"`
+			} `json:"metadata"`
+		}
 		if err := json.Unmarshal(row.Object.Raw, &pm); err != nil {
 			return err
 		}
-		ons, name = pm.Namespace, pm.Name
-		creationTs = pm.CreationTimestamp
+		ons, name = pm.Metadata.Namespace, pm.Metadata.Name
+		creationTs = pm.Metadata.CreationTimestamp
 	default:
 		if idx, ok := th.IndexOf("NAME", true); ok && idx >= 0 && idx < len(row.Cells) {
 			name = row.Cells[idx].(string)
@@ -151,7 +158,18 @@ func (t *Table) defaultRow(row *metav1.TableRow, ns string, r *model1.Row) error
 			r.Fields = append(r.Fields, Blank)
 			continue
 		}
-		r.Fields = append(r.Fields, fmt.Sprintf("%v", c))
+		switch v := c.(type) {
+		case string:
+			r.Fields = append(r.Fields, v)
+		case int64:
+			r.Fields = append(r.Fields, strconv.FormatInt(v, 10))
+		case float64:
+			r.Fields = append(r.Fields, strconv.FormatFloat(v, 'g', -1, 64))
+		case bool:
+			r.Fields = append(r.Fields, strconv.FormatBool(v))
+		default:
+			r.Fields = append(r.Fields, fmt.Sprintf("%v", c))
+		}
 	}
 	if d, ok := age.(string); ok {
 		r.Fields = append(r.Fields, d)

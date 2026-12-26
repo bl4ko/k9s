@@ -102,6 +102,7 @@ func (c CustomResourceDefinition) defaultRow(raw *unstructured.Unstructured, r *
 	if ns == "" {
 		ns = client.ClusterScope
 	}
+	ts := raw.GetCreationTimestamp()
 	r.ID = client.FQN(ns, raw.GetName())
 	r.Fields = model1.Fields{
 		plural,
@@ -110,23 +111,13 @@ func (c CustomResourceDefinition) defaultRow(raw *unstructured.Unstructured, r *
 		naStrings(versions),
 		scope,
 		naStrings(shortNames),
-		mapToStr(raw.GetLabels()),
+		rawLabelsStr(raw),
 		AsStatus(c.diagnose(raw.GetName(), crdVersions)),
-		ToAge(raw.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(r, raw.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
-}
-
-func strField(m map[string]any, key string) string {
-	s, _ := m[key].(string)
-	return s
-}
-
-func boolField(m map[string]any, key string) bool {
-	b, _ := m[key].(bool)
-	return b
 }
 
 func (CustomResourceDefinition) diagnose(n string, vv []crdVersion) error {

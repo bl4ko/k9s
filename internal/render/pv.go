@@ -8,12 +8,10 @@ import (
 	"path"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/gdamore/tcell/v2"
 	v1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 const terminatingPhase = "Terminating"
@@ -86,43 +84,49 @@ func (p PersistentVolume) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (p PersistentVolume) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var pv v1.PersistentVolume
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &pv)
-	if err != nil {
-		return err
-	}
+	spec := mapField(raw.Object, "spec")
+	stMap := mapField(raw.Object, "status")
 
-	phase := pv.Status.Phase
-	if pv.DeletionTimestamp != nil {
+	phase := v1.PersistentVolumePhase(strField(stMap, "phase"))
+	if raw.GetDeletionTimestamp() != nil {
 		phase = terminatingPhase
 	}
 	var claim string
-	if pv.Spec.ClaimRef != nil {
-		claim = path.Join(pv.Spec.ClaimRef.Namespace, pv.Spec.ClaimRef.Name)
+	if cr := mapField(spec, "claimRef"); cr != nil {
+		claim = path.Join(strField(cr, "namespace"), strField(cr, "name"))
 	}
-	class, found := pv.Annotations[v1.BetaStorageClassAnnotation]
+	ann := nestedMap(raw.Object, "metadata", "annotations")
+	class, found := ann[v1.BetaStorageClassAnnotation].(string)
 	if !found {
-		class = pv.Spec.StorageClassName
+		class = strField(spec, "storageClassName")
 	}
 
-	size := pv.Spec.Capacity[v1.ResourceStorage]
+	size := parseQuantityOrZero(strField(mapField(spec, "capacity"), string(v1.ResourceStorage)))
 
-	r.ID = client.MetaFQN(&pv.ObjectMeta)
+	volMode := MissingValue
+	if vm, ok := spec["volumeMode"].(string); ok {
+		volMode = vm
+	}
+
+	name := raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(raw.GetNamespace(), name)
 	r.Fields = model1.Fields{
-		pv.Name,
+		name,
 		size.String(),
-		accessMode(pv.Spec.AccessModes),
-		string(pv.Spec.PersistentVolumeReclaimPolicy),
+		accessModeAny(sliceField(spec, "accessModes")),
+		strField(spec, "persistentVolumeReclaimPolicy"),
 		string(phase),
 		claim,
 		class,
-		pv.Status.Reason,
-		p.volumeMode(pv.Spec.VolumeMode),
-		mapToStr(pv.Labels),
+		strField(stMap, "reason"),
+		volMode,
+		rawLabelsStr(raw),
 		AsStatus(p.diagnose(phase)),
-		ToAge(pv.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(r, pv.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }
@@ -135,53 +139,43 @@ func (PersistentVolume) diagnose(phase v1.PersistentVolumePhase) error {
 	return nil
 }
 
-func (PersistentVolume) volumeMode(m *v1.PersistentVolumeMode) string {
-	if m == nil {
-		return MissingValue
-	}
-
-	return string(*m)
-}
-
 // ----------------------------------------------------------------------------
 // Helpers...
 
-func accessMode(aa []v1.PersistentVolumeAccessMode) string {
-	dd := accessDedup(aa)
-	s := make([]string, 0, len(dd))
-	for _, am := range dd {
-		switch am {
+func accessModeAny(aa []any) string {
+	if len(aa) == 0 {
+		return ""
+	}
+	var seen [4]bool
+	s := make([]string, 0, len(aa))
+	for _, item := range aa {
+		am, ok := item.(string)
+		if !ok {
+			continue
+		}
+		switch v1.PersistentVolumeAccessMode(am) {
 		case v1.ReadWriteOnce:
-			s = append(s, "RWO")
+			if !seen[0] {
+				seen[0] = true
+				s = append(s, "RWO")
+			}
 		case v1.ReadOnlyMany:
-			s = append(s, "ROX")
+			if !seen[1] {
+				seen[1] = true
+				s = append(s, "ROX")
+			}
 		case v1.ReadWriteMany:
-			s = append(s, "RWX")
+			if !seen[2] {
+				seen[2] = true
+				s = append(s, "RWX")
+			}
 		case v1.ReadWriteOncePod:
-			s = append(s, "RWOP")
+			if !seen[3] {
+				seen[3] = true
+				s = append(s, "RWOP")
+			}
 		}
 	}
 
 	return strings.Join(s, ",")
-}
-
-func accessContains(cc []v1.PersistentVolumeAccessMode, a v1.PersistentVolumeAccessMode) bool {
-	for _, c := range cc {
-		if c == a {
-			return true
-		}
-	}
-
-	return false
-}
-
-func accessDedup(cc []v1.PersistentVolumeAccessMode) []v1.PersistentVolumeAccessMode {
-	set := []v1.PersistentVolumeAccessMode{}
-	for _, c := range cc {
-		if !accessContains(set, c) {
-			set = append(set, c)
-		}
-	}
-
-	return set
 }

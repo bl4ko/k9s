@@ -190,10 +190,10 @@ func gatherContainerMX(co *v1.Container, mx *mv1beta1.ContainerMetrics) (c, r me
 		r.lmem = q.Value()
 	}
 
-	if q := extractGPU(rList); q != nil {
+	if q, ok := findGPU(rList); ok {
 		r.gpu = q.Value()
 	}
-	if q := extractGPU(lList); q != nil {
+	if q, ok := findGPU(lList); ok {
 		r.lgpu = q.Value()
 	}
 

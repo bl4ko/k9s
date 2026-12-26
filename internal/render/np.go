@@ -7,12 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/model1"
-	netv1 "k8s.io/api/networking/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var defaultNPHeader = model1.Header{
@@ -60,26 +56,27 @@ func (p NetworkPolicy) Render(o any, _ string, row *model1.Row) error {
 }
 
 func (NetworkPolicy) defaultRow(raw *unstructured.Unstructured, r *model1.Row) error {
-	var np netv1.NetworkPolicy
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(raw.Object, &np)
-	if err != nil {
-		return err
-	}
+	spec := mapField(raw.Object, "spec")
 
-	ip, is, ib := ingress(np.Spec.Ingress)
-	ep, es, eb := egress(np.Spec.Egress)
+	ip, is, ib := npRules(sliceField(spec, "ingress"), "from")
+	ep, es, eb := npRules(sliceField(spec, "egress"), "to")
 
+	podSelMap := mapField(spec, "podSelector")
 	var podSel string
-	if len(np.Spec.PodSelector.MatchLabels) > 0 {
-		podSel = mapToStr(np.Spec.PodSelector.MatchLabels)
+	if ml := mapField(podSelMap, "matchLabels"); len(ml) > 0 {
+		podSel = anyMapToStr(ml)
 	}
-	if len(np.Spec.PodSelector.MatchExpressions) > 0 {
-		podSel += "::" + expToStr(np.Spec.PodSelector.MatchExpressions)
+	if me := sliceField(podSelMap, "matchExpressions"); len(me) > 0 {
+		podSel += "::" + expAnyToStr(me)
 	}
-	r.ID = client.MetaFQN(&np.ObjectMeta)
+
+	ns, name := raw.GetNamespace(), raw.GetName()
+	ts := raw.GetCreationTimestamp()
+
+	r.ID = metaFQN(ns, name)
 	r.Fields = model1.Fields{
-		np.Namespace,
-		np.Name,
+		ns,
+		name,
 		podSel,
 		is,
 		ip,
@@ -87,24 +84,28 @@ func (NetworkPolicy) defaultRow(raw *unstructured.Unstructured, r *model1.Row) e
 		es,
 		ep,
 		eb,
-		mapToStr(np.Labels),
+		rawLabelsStr(raw),
 		"",
-		ToAge(np.GetCreationTimestamp()),
+		ToAge(ts),
 	}
-	stashAge(r, np.GetCreationTimestamp())
+	stashAge(r, ts)
 
 	return nil
 }
 
 // Helpers...
 
-func ingress(ii []netv1.NetworkPolicyIngressRule) (port, selector, block string) {
+func npRules(rules []any, peerKey string) (port, selector, block string) {
 	var ports, sels, blocks []string
-	for _, i := range ii {
-		if p := portsToStr(i.Ports); p != "" {
+	for _, item := range rules {
+		rm, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if p := portsAnyToStr(sliceField(rm, "ports")); p != "" {
 			ports = append(ports, p)
 		}
-		ll, pp := peersToStr(i.From)
+		ll, pp := peersAnyToStr(sliceField(rm, peerKey))
 		if ll != "" {
 			sels = append(sels, ll)
 		}
@@ -115,105 +116,96 @@ func ingress(ii []netv1.NetworkPolicyIngressRule) (port, selector, block string)
 	return strings.Join(ports, ","), strings.Join(sels, ","), strings.Join(blocks, ",")
 }
 
-func egress(ee []netv1.NetworkPolicyEgressRule) (port, selector, block string) {
-	var ports, sels, blocks []string
-	for _, e := range ee {
-		if p := portsToStr(e.Ports); p != "" {
-			ports = append(ports, p)
-		}
-		ll, pp := peersToStr(e.To)
-		if ll != "" {
-			sels = append(sels, ll)
-		}
-		if pp != "" {
-			blocks = append(blocks, pp)
-		}
+func portsAnyToStr(pp []any) string {
+	if len(pp) == 0 {
+		return ""
 	}
-	return strings.Join(ports, ","), strings.Join(sels, ","), strings.Join(blocks, ",")
-}
-
-func portsToStr(pp []netv1.NetworkPolicyPort) string {
 	ports := make([]string, 0, len(pp))
-	for _, p := range pp {
-		proto, port := NAValue, NAValue
-		if p.Protocol != nil {
-			proto = string(*p.Protocol)
+	for _, item := range pp {
+		pm, ok := item.(map[string]any)
+		if !ok {
+			continue
 		}
-		if p.Port != nil {
-			port = p.Port.String()
+		proto := NAValue
+		if p, ok := pm["protocol"].(string); ok {
+			proto = p
+		}
+		port := NAValue
+		if ps, ok := intOrStringField(pm, "port"); ok {
+			port = ps
 		}
 		ports = append(ports, proto+":"+port)
 	}
 	return strings.Join(ports, ",")
 }
 
-func peersToStr(pp []netv1.NetworkPolicyPeer) (selector, ip string) {
+func peersAnyToStr(pp []any) (selector, ip string) {
+	if len(pp) == 0 {
+		return "", ""
+	}
 	sels := make([]string, 0, len(pp))
 	ips := make([]string, 0, len(pp))
-	for _, p := range pp {
-		if peer := renderPeer(p); peer != "" {
-			sels = append(sels, peer)
-		}
-
-		if p.IPBlock == nil {
+	for _, item := range pp {
+		pm, ok := item.(map[string]any)
+		if !ok {
 			continue
 		}
-		if b := renderBlock(p.IPBlock); b != "" {
-			ips = append(ips, b)
+		if peer := renderPeerAny(pm); peer != "" {
+			sels = append(sels, peer)
+		}
+		if ipBlock := mapField(pm, "ipBlock"); ipBlock != nil {
+			if b := renderBlockAny(ipBlock); b != "" {
+				ips = append(ips, b)
+			}
 		}
 	}
 	return strings.Join(sels, ","), strings.Join(ips, ",")
 }
 
-func renderBlock(b *netv1.IPBlock) string {
-	s := b.CIDR
-
-	if len(b.Except) == 0 {
+func renderBlockAny(b map[string]any) string {
+	s := strField(b, "cidr")
+	except := strSliceField(b, "except")
+	if len(except) == 0 {
 		return s
 	}
-
-	e, more := b.Except, false
-	if len(b.Except) > 2 {
-		e, more = e[:2], true
+	if len(except) > 2 {
+		return s + "[" + strings.Join(except[:2], ",") + "...]"
 	}
-	if more {
-		return s + "[" + strings.Join(e, ",") + "...]"
-	}
-	return s + "[" + strings.Join(b.Except, ",") + "]"
+	return s + "[" + strings.Join(except, ",") + "]"
 }
 
-func renderPeer(i netv1.NetworkPolicyPeer) string {
+func renderPeerAny(pm map[string]any) string {
 	var s string
-
-	if i.PodSelector != nil {
-		if m := mapToStr(i.PodSelector.MatchLabels); m != "" {
+	if ps := mapField(pm, "podSelector"); ps != nil {
+		if m := anyMapToStr(mapField(ps, "matchLabels")); m != "" {
 			s += "po:" + m
 		}
-		if e := expToStr(i.PodSelector.MatchExpressions); e != "" {
+		if e := expAnyToStr(sliceField(ps, "matchExpressions")); e != "" {
 			s += "--" + e
 		}
 	}
-
-	if i.NamespaceSelector != nil {
-		if m := mapToStr(i.NamespaceSelector.MatchLabels); m != "" {
+	if ns := mapField(pm, "namespaceSelector"); ns != nil {
+		if m := anyMapToStr(mapField(ns, "matchLabels")); m != "" {
 			s += "ns:" + m
 		}
-		if e := expToStr(i.NamespaceSelector.MatchExpressions); e != "" {
+		if e := expAnyToStr(sliceField(ns, "matchExpressions")); e != "" {
 			s += "--" + e
 		}
 	}
-
 	return s
 }
 
-func expToStr(ee []metav1.LabelSelectorRequirement) string {
-	ss := make([]string, len(ee))
-	for i, e := range ee {
-		ss[i] = labToStr(e)
+func expAnyToStr(ee []any) string {
+	if len(ee) == 0 {
+		return ""
+	}
+	ss := make([]string, 0, len(ee))
+	for _, item := range ee {
+		em, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		ss = append(ss, strField(em, "key")+"-"+strField(em, "operator")+strings.Join(strSliceField(em, "values"), ","))
 	}
 	return strings.Join(ss, ",")
-}
-
-func labToStr(e metav1.LabelSelectorRequirement) string {
-	return fmt.Sprintf("%s-%s%s", e.Key, e.Operator, strings.Join(e.Values, ","))
 }
