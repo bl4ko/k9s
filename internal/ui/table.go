@@ -469,10 +469,27 @@ func (t *Table) shouldExcludeColumn(h model1.HeaderColumn) bool {
 func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 	oldRows, oldCols := t.GetRowCount(), t.GetColumnCount()
 	newCols := t.refreshHeaders(cdata)
-	cdata.Sort(t.getSortCol())
+	sc := t.getSortCol()
+	cdata.Sort(sc)
 
-	pads := make(MaxyPad, cdata.HeaderCount())
-	ComputeMaxColumns(pads, t.getSortCol().Name, cdata)
+	header := cdata.Header()
+	pads := make(MaxyPad, len(header))
+	ComputeMaxColumns(pads, sc.Name, cdata)
+
+	ns := t.GetModel().GetNamespace()
+	clusterWide := t.GetModel().ClusterWide()
+	excluded := make([]bool, len(header))
+	for i, h := range header {
+		excluded[i] = (h.Hide || (!t.wide && h.Wide)) ||
+			(h.Name == "NAMESPACE" && !clusterWide) ||
+			(h.MX && !t.hasMetrics)
+	}
+	color := model1.DefaultColorer
+	if t.colorerFn != nil {
+		color = t.colorerFn
+	}
+	markColor := t.styles.Table().MarkColor.Color()
+
 	rowCount := 0
 	cdata.RowsRange(func(row int, re model1.RowEvent) bool {
 		ore, ok := data.FindRow(re.Row.ID)
@@ -480,7 +497,7 @@ func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 			slog.Error("Unable to find original row event", slogs.RowID, re.Row.ID)
 			return true
 		}
-		t.buildRow(row+1, &re, &ore, cdata.Header(), pads)
+		t.buildRow(row+1, &re, &ore, header, pads, ns, excluded, color, markColor)
 		rowCount = row + 1
 
 		return true
@@ -498,17 +515,19 @@ func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 	t.UpdateTitle()
 }
 
-func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads MaxyPad) {
-	color := model1.DefaultColorer
-	if t.colorerFn != nil {
-		color = t.colorerFn
-	}
-
-	marked := t.IsMarked(re.Row.ID)
-	ns := t.GetModel().GetNamespace()
+func (t *Table) buildRow(
+	r int,
+	re, ore *model1.RowEvent,
+	h model1.Header,
+	pads MaxyPad,
+	ns string,
+	excluded []bool,
+	color model1.ColorerFunc,
+	markColor tcell.Color,
+) {
 	fgColor := color(ns, h, re)
-	if marked {
-		fgColor = t.styles.Table().MarkColor.Color()
+	if t.IsMarked(re.Row.ID) {
+		fgColor = markColor
 	}
 
 	var col int
@@ -521,7 +540,7 @@ func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads 
 			)
 			continue
 		}
-		if t.shouldExcludeColumn(h[c]) {
+		if excluded[c] {
 			continue
 		}
 

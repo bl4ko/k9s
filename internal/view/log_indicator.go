@@ -4,7 +4,6 @@
 package view
 
 import (
-	"fmt"
 	"sync/atomic"
 
 	"github.com/bl4ko/k9s/internal/config"
@@ -129,53 +128,35 @@ func (l *LogIndicator) reset() {
 	l.indicator = l.indicator[:0]
 }
 
+func (l *LogIndicator) appendToggle(label string, on bool, onColor, offColor, tail string) {
+	l.indicator = append(l.indicator, "[::b]"...)
+	l.indicator = append(l.indicator, label...)
+	l.indicator = append(l.indicator, ":["...)
+	if on {
+		l.indicator = append(l.indicator, onColor...)
+		l.indicator = append(l.indicator, "::b]On[-::] "...)
+	} else {
+		l.indicator = append(l.indicator, offColor...)
+		l.indicator = append(l.indicator, "::d]Off[-::]"...)
+	}
+	l.indicator = append(l.indicator, tail...)
+}
+
 // Refresh updates the view.
 func (l *LogIndicator) Refresh() {
 	l.reset()
 
-	var (
-		toggleFmt    = "[::b]%s:["
-		toggleOnFmt  = toggleFmt + string(l.styles.K9s.Views.Log.Indicator.ToggleOnColor) + "::b]On[-::] %s"
-		toggleOffFmt = toggleFmt + string(l.styles.K9s.Views.Log.Indicator.ToggleOffColor) + "::d]Off[-::]%s"
-	)
+	onColor := string(l.styles.K9s.Views.Log.Indicator.ToggleOnColor)
+	offColor := string(l.styles.K9s.Views.Log.Indicator.ToggleOffColor)
 
 	if l.shouldDisplayAllContainers {
-		if l.allContainers {
-			l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "AllContainers", spacer)...)
-		} else {
-			l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "AllContainers", spacer)...)
-		}
+		l.appendToggle("AllContainers", l.allContainers, onColor, offColor, spacer)
 	}
-
-	if l.AutoScroll() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "Autoscroll", spacer)...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "Autoscroll", spacer)...)
-	}
-
-	if l.ColumnLock() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "ColumnLock", spacer)...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "ColumnLock", spacer)...)
-	}
-
-	if l.FullScreen() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "FullScreen", spacer)...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "FullScreen", spacer)...)
-	}
-
-	if l.Timestamp() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "Timestamps", spacer)...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "Timestamps", spacer)...)
-	}
-
-	if l.TextWrap() {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOnFmt, "Wrap", "")...)
-	} else {
-		l.indicator = append(l.indicator, fmt.Sprintf(toggleOffFmt, "Wrap", "")...)
-	}
+	l.appendToggle("Autoscroll", l.AutoScroll(), onColor, offColor, spacer)
+	l.appendToggle("ColumnLock", l.ColumnLock(), onColor, offColor, spacer)
+	l.appendToggle("FullScreen", l.FullScreen(), onColor, offColor, spacer)
+	l.appendToggle("Timestamps", l.Timestamp(), onColor, offColor, spacer)
+	l.appendToggle("Wrap", l.TextWrap(), onColor, offColor, "")
 
 	_, _ = l.Write(l.indicator)
 }

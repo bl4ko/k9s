@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/config/data"
@@ -174,6 +175,24 @@ func (v *CustomView) fireConfigChanged() {
 	}
 }
 
+var viewRXCache sync.Map
+
+func compileViewRX(pattern string) (*regexp.Regexp, error) {
+	if v, ok := viewRXCache.Load(pattern); ok {
+		if rx, ok := v.(*regexp.Regexp); ok {
+			return rx, nil
+		}
+		return nil, v.(error)
+	}
+	rx, err := regexp.Compile(pattern)
+	if err != nil {
+		viewRXCache.Store(pattern, err)
+		return nil, err
+	}
+	viewRXCache.Store(pattern, rx)
+	return rx, nil
+}
+
 func (v *CustomView) getVS(gvr, ns string) *ViewSetting {
 	if client.IsAllNamespaces(ns) {
 		ns = client.NamespaceAll
@@ -197,7 +216,7 @@ func (v *CustomView) getVS(gvr, ns string) *ViewSetting {
 			if ns != "" {
 				nsk += "@" + ns
 			}
-			if rx, err := regexp.Compile(tt[1]); err == nil && rx.MatchString(nsk) {
+			if rx, err := compileViewRX(tt[1]); err == nil && rx.MatchString(nsk) {
 				vs := v.Views[key]
 				return &vs
 			}

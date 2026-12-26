@@ -4,7 +4,6 @@
 package ui
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -21,8 +20,6 @@ const (
 	// MinusSign signal dec.
 	MinusSign = "[green::b]↓"
 )
-
-var percent = regexp.MustCompile(`\A(\d+)%\z`)
 
 func deltaNumb(o, n string) (string, bool) {
 	var delta string
@@ -98,7 +95,7 @@ func deltaDur(o, n string) (string, bool) {
 // Deltas signals diffs between 2 strings.
 func Deltas(o, n string) string {
 	o, n = strings.TrimSpace(o), strings.TrimSpace(n)
-	if o == "" || o == render.NAValue {
+	if o == "" || o == render.NAValue || o == n {
 		return ""
 	}
 
@@ -118,21 +115,21 @@ func Deltas(o, n string) string {
 		return d
 	}
 
-	switch strings.Compare(o, n) {
-	case 1, -1:
-		return DeltaSign
-	default:
-		return ""
-	}
+	return DeltaSign
 }
 
 func percentage(s string) (int, bool) {
-	if res := percent.FindStringSubmatch(s); len(res) == 2 {
-		n, _ := strconv.Atoi(res[1])
-		return n, true
+	if len(s) < 2 || s[len(s)-1] != '%' {
+		return 0, false
 	}
-
-	return 0, false
+	num := s[:len(s)-1]
+	for i := range len(num) {
+		if num[i] < '0' || num[i] > '9' {
+			return 0, false
+		}
+	}
+	n, _ := strconv.Atoi(num)
+	return n, true
 }
 
 func numerical(s string) (int, bool) {

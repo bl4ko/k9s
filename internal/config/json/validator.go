@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -64,45 +65,63 @@ var (
 	jumpsSchema string
 )
 
+type schemaEntry struct {
+	src  string
+	once sync.Once
+	sch  *jsonschema.Schema
+	err  error
+}
+
 // Validator tracks schemas validation.
 type Validator struct {
-	schemas map[string]*jsonschema.Schema
+	schemas map[string]*schemaEntry
 }
 
 // NewValidator returns a new instance.
 func NewValidator() *Validator {
-	raw := map[string]string{
-		K9sSchema:     k9sSchema,
-		ContextSchema: contextSchema,
-		AliasesSchema: aliasSchema,
-		ViewsSchema:   viewsSchema,
-		HotkeysSchema: hotkeysSchema,
-		SkinSchema:    skinSchema,
-		JumpsSchema:   jumpsSchema,
+	return &Validator{
+		schemas: map[string]*schemaEntry{
+			K9sSchema:     {src: k9sSchema},
+			ContextSchema: {src: contextSchema},
+			AliasesSchema: {src: aliasSchema},
+			ViewsSchema:   {src: viewsSchema},
+			HotkeysSchema: {src: hotkeysSchema},
+			SkinSchema:    {src: skinSchema},
+			JumpsSchema:   {src: jumpsSchema},
+		},
 	}
-	v := &Validator{schemas: make(map[string]*jsonschema.Schema, len(raw))}
-	compiler := jsonschema.NewCompiler()
-	clog := slog.With(slogs.Subsys, "schema")
-	for k, src := range raw {
-		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(src))
+}
+
+func (v *Validator) schema(k string) (*jsonschema.Schema, error) {
+	e, ok := v.schemas[k]
+	if !ok {
+		return nil, fmt.Errorf("no schema found for: %q", k)
+	}
+	e.once.Do(func() {
+		compiler := jsonschema.NewCompiler()
+		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(e.src))
 		if err != nil {
-			clog.Error("Schema parse failed", slogs.SchemaFile, k, slogs.Error, err)
-			continue
+			slog.Error("Schema parse failed", slogs.Subsys, "schema", slogs.SchemaFile, k, slogs.Error, err)
+			e.err = err
+			return
 		}
 		if err := compiler.AddResource(k, doc); err != nil {
-			clog.Error("Schema registration failed", slogs.SchemaFile, k, slogs.Error, err)
-			continue
+			slog.Error("Schema registration failed", slogs.Subsys, "schema", slogs.SchemaFile, k, slogs.Error, err)
+			e.err = err
+			return
 		}
-	}
-	for k := range raw {
 		sch, err := compiler.Compile(k)
 		if err != nil {
-			clog.Error("Schema compilation failed", slogs.SchemaFile, k, slogs.Error, err)
-			continue
+			slog.Error("Schema compilation failed", slogs.Subsys, "schema", slogs.SchemaFile, k, slogs.Error, err)
+			e.err = err
+			return
 		}
-		v.schemas[k] = sch
+		e.sch = sch
+	})
+	if e.err != nil {
+		return nil, fmt.Errorf("no schema found for: %q", k)
 	}
-	return v
+	return e.sch, nil
 }
 
 // Validate runs document thru given schema validation.
@@ -115,11 +134,11 @@ func (v *Validator) Validate(k string, bb []byte) error {
 }
 
 func (v *Validator) ValidateObj(k string, o any) error {
-	sch, ok := v.schemas[k]
-	if !ok {
-		return fmt.Errorf("no schema found for: %q", k)
+	sch, err := v.schema(k)
+	if err != nil {
+		return err
 	}
-	err := sch.Validate(o)
+	err = sch.Validate(o)
 	if err == nil {
 		return nil
 	}

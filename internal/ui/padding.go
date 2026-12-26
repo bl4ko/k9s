@@ -18,9 +18,9 @@ type MaxyPad []int
 func ComputeMaxColumns(pads MaxyPad, sortColName string, t *model1.TableData) {
 	const colPadding = 1
 
-	for i, n := range t.ColumnNames(true) {
-		pads[i] = len(n)
-		if n == sortColName {
+	for i, c := range t.Header() {
+		pads[i] = len(c.Name)
+		if c.Name == sortColName {
 			pads[i] += 2
 		}
 	}
