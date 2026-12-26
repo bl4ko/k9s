@@ -7,7 +7,7 @@ import (
 	"context"
 
 	"github.com/bl4ko/k9s/internal/config"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 

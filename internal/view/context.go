@@ -14,8 +14,8 @@ import (
 	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/bl4ko/k9s/internal/ui/dialog"
 	"github.com/bl4ko/k9s/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 const (
@@ -114,7 +114,7 @@ func (c *Context) showRenameModal(name string, ok func(form *tview.Form, context
 			app.Content.RemovePage(renamePage)
 		})
 
-	m := tview.NewModalForm("<Rename>", f)
+	m := ui.NewModalForm("<Rename>", f)
 	m.SetText(fmt.Sprintf("Rename context %q?", name))
 	m.SetDoneFunc(func(int, string) {
 		app.Content.RemovePage(renamePage)

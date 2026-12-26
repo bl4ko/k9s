@@ -10,8 +10,8 @@ import (
 	"github.com/bl4ko/k9s/internal/model"
 	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/bl4ko/k9s/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"k8s.io/apimachinery/pkg/labels"
 )
 

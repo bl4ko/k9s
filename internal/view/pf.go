@@ -12,7 +12,7 @@ import (
 	"github.com/bl4ko/k9s/internal/dao"
 	"github.com/bl4ko/k9s/internal/ui"
 	"github.com/bl4ko/k9s/internal/ui/dialog"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 )
 
 type PortForward struct {
@@ -23,7 +23,7 @@ func NewPortForward(gvr *client.GVR) ResourceViewer {
 	p := PortForward{
 		ResourceViewer: NewBrowser(gvr),
 	}
-	p.GetTable().SetBorderFocusColor(tcell.ColorDodgerBlue)
+	p.GetTable().SetBorderColor(tcell.ColorDodgerBlue)
 	p.GetTable().SetSelectedStyle(tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorDodgerBlue).Attributes(tcell.AttrNone))
 	p.GetTable().SetSortCol(ageCol, true)
 	p.AddBindKeysFn(p.bindKeys)

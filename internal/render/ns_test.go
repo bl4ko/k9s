@@ -8,7 +8,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/model1"
 	"github.com/bl4ko/k9s/internal/render"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

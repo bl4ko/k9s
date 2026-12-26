@@ -26,8 +26,8 @@ import (
 	"github.com/bl4ko/k9s/internal/ui/dialog"
 	"github.com/bl4ko/k9s/internal/view/cmd"
 	"github.com/bl4ko/k9s/internal/watch"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 // ExitStatus indicates UI exit conditions.
@@ -146,7 +146,7 @@ func (a *App) layout(ctx context.Context) {
 	flash := ui.NewFlash(a.App)
 	go flash.Watch(ctx, a.Flash().Channel())
 
-	main := tview.NewFlex().SetDirection(tview.FlexRow)
+	main := ui.NewFlex().SetDirection(tview.FlexRow)
 	main.AddItem(a.statusIndicator(), 1, 1, false)
 	main.AddItem(a.Content, 0, 10, true)
 	if !a.Config.K9s.IsCrumbsless() {
@@ -243,12 +243,12 @@ func (a *App) bindKeys() {
 
 // ActiveView returns the currently active view.
 func (a *App) ActiveView() model.Component {
-	return a.Content.GetPrimitive("main").(model.Component)
+	return a.Content.GetPage("main").(model.Component)
 }
 
 func (a *App) toggleHeader(header, logo bool) {
 	a.showHeader, a.showLogo = header, logo
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
+	flex, ok := a.Main.GetPage("main").(*ui.Flex)
 	if !ok {
 		slog.Error("Expecting flex view main panel. Exiting!")
 		os.Exit(1)
@@ -264,7 +264,7 @@ func (a *App) toggleHeader(header, logo bool) {
 
 func (a *App) toggleCrumbs(flag bool) {
 	a.showCrumbs = flag
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
+	flex, ok := a.Main.GetPage("main").(*ui.Flex)
 	if !ok {
 		slog.Error("Expecting valid flex view main panel. Exiting!")
 		os.Exit(1)
@@ -279,7 +279,7 @@ func (a *App) toggleCrumbs(flag bool) {
 }
 
 func (a *App) buildHeader() tview.Primitive {
-	header := tview.NewFlex()
+	header := ui.NewFlex()
 	header.SetBackgroundColor(a.Styles.BgColor())
 	header.SetDirection(tview.FlexColumn)
 	if !a.showHeader {
@@ -654,7 +654,7 @@ func (a *App) helpCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 // previousCommand returns to the command prior to the current one in the history
 func (a *App) previousCommand(evt *tcell.EventKey) *tcell.EventKey {
-	if evt != nil && evt.Rune() == rune(ui.KeyLeftBracket) && a.Prompt().InCmdMode() {
+	if evt != nil && ui.AsKey(evt) == ui.KeyLeftBracket && a.Prompt().InCmdMode() {
 		return evt
 	}
 	c, ok := a.cmdHistory.Back()
@@ -668,7 +668,7 @@ func (a *App) previousCommand(evt *tcell.EventKey) *tcell.EventKey {
 
 // nextCommand returns to the command subsequent to the current one in the history
 func (a *App) nextCommand(evt *tcell.EventKey) *tcell.EventKey {
-	if evt != nil && evt.Rune() == rune(ui.KeyRightBracket) && a.Prompt().InCmdMode() {
+	if evt != nil && ui.AsKey(evt) == ui.KeyRightBracket && a.Prompt().InCmdMode() {
 		return evt
 	}
 	c, ok := a.cmdHistory.Forward()
@@ -684,7 +684,7 @@ func (a *App) nextCommand(evt *tcell.EventKey) *tcell.EventKey {
 
 // lastCommand switches between the last command and the current one a la `cd -`
 func (a *App) lastCommand(evt *tcell.EventKey) *tcell.EventKey {
-	if evt != nil && evt.Rune() == ui.KeyDash && a.Prompt().InCmdMode() {
+	if evt != nil && ui.AsKey(evt) == ui.KeyDash && a.Prompt().InCmdMode() {
 		return evt
 	}
 	c, ok := a.cmdHistory.Top()

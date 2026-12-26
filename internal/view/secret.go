@@ -8,7 +8,7 @@ import (
 	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/dao"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"k8s.io/apimachinery/pkg/labels"
 )
 

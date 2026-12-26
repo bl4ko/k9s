@@ -10,8 +10,8 @@ import (
 
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/model"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 const (
@@ -84,9 +84,11 @@ type Prompt struct {
 	icon    rune
 	prefix  rune
 	styles  *config.Styles
-	model   PromptModel
-	spacer  int
-	mx      sync.RWMutex
+	model       PromptModel
+	spacer      int
+	cursorIndex int
+	showCursor  bool
+	mx          sync.RWMutex
 }
 
 // NewPrompt returns a new command view.
@@ -220,11 +222,23 @@ func (p *Prompt) Clear() {
 	p.TextView.Clear()
 }
 
+func (p *Prompt) ShowCursor(f bool) {
+	p.showCursor = f
+}
+
+func (p *Prompt) SetCursorIndex(i int) {
+	p.cursorIndex = i
+}
+
 func (p *Prompt) Draw(sc tcell.Screen) {
 	p.mx.RLock()
 	defer p.mx.RUnlock()
 
 	p.TextView.Draw(sc)
+	if p.showCursor {
+		x, y, _, _ := p.GetInnerRect()
+		sc.ShowCursor(x+p.cursorIndex, y)
+	}
 }
 
 func (p *Prompt) update(text, suggestion string) {

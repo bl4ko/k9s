@@ -8,7 +8,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 )
 
 // Reference represents resource references.
@@ -21,7 +21,7 @@ func NewReference(gvr *client.GVR) ResourceViewer {
 	r := Reference{
 		ResourceViewer: NewBrowser(gvr),
 	}
-	r.GetTable().SetBorderFocusColor(tcell.ColorMediumSpringGreen)
+	r.GetTable().SetBorderColor(tcell.ColorMediumSpringGreen)
 	r.GetTable().SetSelectedStyle(tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorMediumSpringGreen).Attributes(tcell.AttrNone))
 	r.AddBindKeysFn(r.bindKeys)
 

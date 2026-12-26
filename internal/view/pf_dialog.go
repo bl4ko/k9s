@@ -13,7 +13,7 @@ import (
 	"github.com/bl4ko/k9s/internal/port"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 )
 
 const portForwardKey = "portforward"
@@ -91,7 +91,7 @@ func ShowPortForwards(v ResourceViewer, path string, ports port.ContainerPortSpe
 		}
 	}
 
-	modal := tview.NewModalForm("<PortForward>", f)
+	modal := ui.NewModalForm("<PortForward>", f)
 	msg := path
 	if len(ports) >= 1 {
 		msg += "\n\nExposed Ports:\n" + ports.Dump()
@@ -105,13 +105,14 @@ func ShowPortForwards(v ResourceViewer, path string, ports port.ContainerPortSpe
 
 	pages.AddPage(portForwardKey, modal, false, true)
 	pages.ShowPage(portForwardKey)
-	v.App().SetFocus(pages.GetPrimitive(portForwardKey))
+	v.App().SetFocus(pages.GetPage(portForwardKey))
 }
 
 // DismissPortForwards dismiss the port forward dialog.
 func DismissPortForwards(v ResourceViewer, p *ui.Pages) {
 	p.RemovePage(portForwardKey)
-	v.App().SetFocus(p.CurrentPage().Item)
+	_, item := p.GetFrontPage()
+	v.App().SetFocus(item)
 }
 
 // ----------------------------------------------------------------------------

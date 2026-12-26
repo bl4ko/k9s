@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"github.com/bl4ko/k9s/internal/config"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 )
 
 var (

@@ -10,7 +10,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/dao"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 )
 
 const drainKey = "drain"
@@ -49,16 +49,16 @@ func ShowDrain(view ResourceViewer, sels []string, opts dao.DrainOptions, okFn D
 		view.App().Flash().Clear()
 		opts.Timeout = a
 	})
-	f.AddCheckbox("Ignore DaemonSets:", opts.IgnoreAllDaemonSets, func(_ string, v bool) {
+	f.AddCheckbox("Ignore DaemonSets:", opts.IgnoreAllDaemonSets, func(v bool) {
 		opts.IgnoreAllDaemonSets = v
 	})
-	f.AddCheckbox("Delete EmptyDir Data:", opts.DeleteEmptyDirData, func(_ string, v bool) {
+	f.AddCheckbox("Delete EmptyDir Data:", opts.DeleteEmptyDirData, func(v bool) {
 		opts.DeleteEmptyDirData = v
 	})
-	f.AddCheckbox("Force:", opts.Force, func(_ string, v bool) {
+	f.AddCheckbox("Force:", opts.Force, func(v bool) {
 		opts.Force = v
 	})
-	f.AddCheckbox("Disable Eviction:", opts.DisableEviction, func(_ string, v bool) {
+	f.AddCheckbox("Disable Eviction:", opts.DisableEviction, func(v bool) {
 		opts.DisableEviction = v
 	})
 
@@ -71,7 +71,7 @@ func ShowDrain(view ResourceViewer, sels []string, opts dao.DrainOptions, okFn D
 		okFn(view, sels, opts)
 	})
 
-	modal := tview.NewModalForm("<Drain>", f)
+	modal := ui.NewModalForm("<Drain>", f)
 	path := "Drain "
 	if len(sels) == 1 {
 		path += sels[0]
@@ -86,13 +86,14 @@ func ShowDrain(view ResourceViewer, sels []string, opts dao.DrainOptions, okFn D
 
 	pages.AddPage(drainKey, modal, false, true)
 	pages.ShowPage(drainKey)
-	view.App().SetFocus(pages.GetPrimitive(drainKey))
+	view.App().SetFocus(pages.GetPage(drainKey))
 }
 
 // DismissDrain dismiss the port forward dialog.
 func DismissDrain(v ResourceViewer, p *ui.Pages) {
 	p.RemovePage(drainKey)
-	v.App().SetFocus(p.CurrentPage().Item)
+	_, item := p.GetFrontPage()
+	v.App().SetFocus(item)
 }
 
 // ----------------------------------------------------------------------------

@@ -6,7 +6,7 @@ package dialog
 import (
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 )
 
 type SelectAction func(index int)

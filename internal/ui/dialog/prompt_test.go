@@ -10,8 +10,8 @@ import (
 
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -52,7 +52,7 @@ func TestShowPrompt(t *testing.T) {
 			close(canceled)
 		})
 
-		d := p.GetPrimitive(dialogKey).(*tview.ModalForm)
+		d := p.GetPage(dialogKey).(*ui.ModalForm)
 		if assert.NotNil(t, d) {
 			var focused tview.Primitive
 			var focus func(tview.Primitive)

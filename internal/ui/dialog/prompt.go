@@ -9,7 +9,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 )
 
 type promptAction func(ctx context.Context)
@@ -48,7 +48,7 @@ func ShowPrompt(styles *config.Dialog, pages *ui.Pages, title, msg string, actio
 	}
 
 	f.SetFocus(0)
-	modal := tview.NewModalForm("<"+title+">", f)
+	modal := ui.NewModalForm("<"+title+">", f)
 	modal.SetText(msg)
 	modal.SetTextColor(styles.FgColor.Color())
 	modal.SetDoneFunc(func(int, string) {

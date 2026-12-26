@@ -10,7 +10,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/model"
 	"github.com/bl4ko/k9s/internal/slogs"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 )
 
 type (

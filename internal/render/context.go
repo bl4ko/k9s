@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/bl4ko/k9s/internal/model1"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/clientcmd/api"

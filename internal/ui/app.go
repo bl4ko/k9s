@@ -12,8 +12,8 @@ import (
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/model"
 	"github.com/bl4ko/k9s/internal/slogs"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 // App represents an application.
@@ -103,7 +103,7 @@ func (*App) BufferChanged(_, _ string) {}
 
 // BufferActive indicates the buff activity changed.
 func (a *App) BufferActive(state bool, _ model.BufferKind) {
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
+	flex, ok := a.Main.GetPage("main").(*Flex)
 	if !ok {
 		return
 	}
@@ -122,10 +122,10 @@ func (*App) SuggestionChanged([]string) {}
 // StylesChanged notifies the skin changed.
 func (a *App) StylesChanged(s *config.Styles) {
 	a.Main.SetBackgroundColor(s.BgColor())
-	if f, ok := a.Main.GetPrimitive("main").(*tview.Flex); ok {
+	if f, ok := a.Main.GetPage("main").(*Flex); ok {
 		f.SetBackgroundColor(s.BgColor())
 		if !a.Config.K9s.IsHeadless() {
-			if h, ok := f.ItemAt(0).(*tview.Flex); ok {
+			if h, ok := f.ItemAt(0).(*Flex); ok {
 				h.SetBackgroundColor(s.BgColor())
 			} else {
 				slog.Warn("Header not found", slogs.Subsys, "styles", slogs.Component, "app")
@@ -288,9 +288,8 @@ func AsKey(evt *tcell.EventKey) tcell.Key {
 	if evt.Key() != tcell.KeyRune {
 		return evt.Key()
 	}
-	key := tcell.Key(evt.Rune())
 	if evt.Modifiers() == tcell.ModAlt {
-		key = tcell.Key(int16(evt.Rune()) * int16(evt.Modifiers()))
+		return tcell.Key(int16(evt.Rune()) * int16(evt.Modifiers()))
 	}
-	return key
+	return runeKeyOffset + tcell.Key(evt.Rune())
 }

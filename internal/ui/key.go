@@ -3,7 +3,7 @@
 
 package ui
 
-import "github.com/derailed/tcell/v2"
+import "github.com/gdamore/tcell/v2"
 
 func init() {
 	initKeys()
@@ -20,9 +20,11 @@ func initKeys() {
 	initShiftNumKeys()
 }
 
-// Defines numeric keys for container actions.
+// Offset custom rune-backed keys above tcell's KeyCtrl* (64-95) and special keys.
+const runeKeyOffset tcell.Key = 0x1000
+
 const (
-	Key0 tcell.Key = iota + 48
+	Key0 tcell.Key = runeKeyOffset + iota + '0'
 	Key1
 	Key2
 	Key3
@@ -34,23 +36,21 @@ const (
 	Key9
 )
 
-// Defines numeric keys for container actions.
 const (
-	KeyShift0 tcell.Key = 41
-	KeyShift1 tcell.Key = 33
-	KeyShift2 tcell.Key = 64
-	KeyShift3 tcell.Key = 35
-	KeyShift4 tcell.Key = 36
-	KeyShift5 tcell.Key = 37
-	KeyShift6 tcell.Key = 94
-	KeyShift7 tcell.Key = 38
-	KeyShift8 tcell.Key = 42
-	KeyShift9 tcell.Key = 40
+	KeyShift0 tcell.Key = runeKeyOffset + ')'
+	KeyShift1 tcell.Key = runeKeyOffset + '!'
+	KeyShift2 tcell.Key = runeKeyOffset + '@'
+	KeyShift3 tcell.Key = runeKeyOffset + '#'
+	KeyShift4 tcell.Key = runeKeyOffset + '$'
+	KeyShift5 tcell.Key = runeKeyOffset + '%'
+	KeyShift6 tcell.Key = runeKeyOffset + '^'
+	KeyShift7 tcell.Key = runeKeyOffset + '&'
+	KeyShift8 tcell.Key = runeKeyOffset + '*'
+	KeyShift9 tcell.Key = runeKeyOffset + '('
 )
 
-// Defines char keystrokes.
 const (
-	KeyA tcell.Key = iota + 97
+	KeyA tcell.Key = runeKeyOffset + iota + 'a'
 	KeyB
 	KeyC
 	KeyD
@@ -76,18 +76,17 @@ const (
 	KeyX
 	KeyY
 	KeyZ
-	KeyHelp         = 63
-	KeySlash        = 47
-	KeyColon        = 58
-	KeySpace        = 32
-	KeyDash         = 45
-	KeyLeftBracket  = 91
-	KeyRightBracket = 93
+	KeyHelp         = runeKeyOffset + '?'
+	KeySlash        = runeKeyOffset + '/'
+	KeyColon        = runeKeyOffset + ':'
+	KeySpace        = runeKeyOffset + ' '
+	KeyDash         = runeKeyOffset + '-'
+	KeyLeftBracket  = runeKeyOffset + '['
+	KeyRightBracket = runeKeyOffset + ']'
 )
 
-// Define Shift Keys.
 const (
-	KeyShiftA tcell.Key = iota + 65
+	KeyShiftA tcell.Key = runeKeyOffset + iota + 'A'
 	KeyShiftB
 	KeyShiftC
 	KeyShiftD

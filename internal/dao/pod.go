@@ -5,6 +5,7 @@ package dao
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -19,7 +20,7 @@ import (
 	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/watch"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 	v1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -476,9 +477,9 @@ func readLogs(ctx context.Context, stream io.ReadCloser, out chan<- *LogItem, op
 	var droppedLines int64
 
 	for {
-		bytes, err := r.ReadBytes('\n')
+		line, err := r.ReadBytes('\n')
 		if err == nil {
-			item := opts.ToLogItem(tview.EscapeBytes(bytes))
+			item := opts.ToLogItem(escapeLogBytes(line))
 			select {
 			case <-ctx.Done():
 				return streamCanceled
@@ -503,9 +504,8 @@ func readLogs(ctx context.Context, stream io.ReadCloser, out chan<- *LogItem, op
 		}
 
 		if errors.Is(err, io.EOF) {
-			if len(bytes) > 0 {
-				// Emit trailing partial line before EOF
-				out <- opts.ToLogItem(tview.EscapeBytes(bytes))
+			if len(line) > 0 {
+				out <- opts.ToLogItem(escapeLogBytes(line))
 			}
 			slog.Debug("Log reader reached EOF", slogs.Container, opts.Info())
 			out <- opts.ToErrLogItem(fmt.Errorf("stream closed: %w for %s", err, opts.Info()))
@@ -519,6 +519,13 @@ func readLogs(ctx context.Context, stream io.ReadCloser, out chan<- *LogItem, op
 		)
 		return streamError
 	}
+}
+
+func escapeLogBytes(b []byte) []byte {
+	if bytes.IndexByte(b, '[') < 0 {
+		return b
+	}
+	return []byte(tview.Escape(string(b)))
 }
 
 // MetaFQN returns a fully qualified resource name.

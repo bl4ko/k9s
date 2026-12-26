@@ -10,8 +10,9 @@ import (
 	"sync"
 
 	"github.com/bl4ko/k9s/internal/config"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/mattn/go-runewidth"
+	"github.com/rivo/tview"
 )
 
 const (
@@ -165,7 +166,8 @@ func logoLines(art string) []string {
 	lines := strings.SplitN(art, "\n", LogoArtHeight+1)
 	lines = lines[:min(len(lines), LogoArtHeight)]
 	for i, line := range lines {
-		lines[i] = strings.ReplaceAll(line, "\t", strings.Repeat(" ", tview.TabSize))
+		line = strings.ReplaceAll(line, "\t", strings.Repeat(" ", tview.TabSize))
+		lines[i] = runewidth.Truncate(line, LogoWidth, "")
 	}
 	return lines
 }

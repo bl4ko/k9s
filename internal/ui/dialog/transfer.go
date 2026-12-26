@@ -9,7 +9,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 )
 
 const confirmKey = "confirm"
@@ -44,7 +44,7 @@ func ShowUploads(styles *config.Dialog, pages *ui.Pages, opts *TransferDialogOpt
 		opts.Cancel()
 	})
 
-	modal := tview.NewModalForm("<"+opts.Title+">", f)
+	modal := ui.NewModalForm("<"+opts.Title+">", f)
 
 	args := TransferArgs{
 		From:    opts.Pod,
@@ -52,7 +52,7 @@ func ShowUploads(styles *config.Dialog, pages *ui.Pages, opts *TransferDialogOpt
 	}
 	var fromField, toField *tview.InputField
 	args.Download = true
-	f.AddCheckbox("Download:", args.Download, func(_ string, flag bool) {
+	f.AddCheckbox("Download:", args.Download, func(flag bool) {
 		if flag {
 			modal.SetText(strings.Replace(opts.Message, "Upload", "Download", 1))
 		} else {
@@ -73,7 +73,7 @@ func ShowUploads(styles *config.Dialog, pages *ui.Pages, opts *TransferDialogOpt
 	fromField, _ = f.GetFormItemByLabel("From:").(*tview.InputField)
 	toField, _ = f.GetFormItemByLabel("To:").(*tview.InputField)
 
-	f.AddCheckbox("NoPreserve:", args.NoPreserve, func(_ string, f bool) {
+	f.AddCheckbox("NoPreserve:", args.NoPreserve, func(f bool) {
 		args.NoPreserve = f
 	})
 	if len(opts.Containers) > 0 {

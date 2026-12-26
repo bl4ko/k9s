@@ -6,7 +6,8 @@ package dialog
 import (
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -42,10 +43,10 @@ func ShowDelete(styles *config.Dialog, pages *ui.Pages, msg string, ok okFunc, c
 	})
 	propField := f.GetFormItemByLabel("Propagation:").(*tview.DropDown)
 	propField.SetListStyles(
-		styles.FgColor.Color(), styles.BgColor.Color(),
-		styles.ButtonFocusFgColor.Color(), styles.ButtonFocusBgColor.Color(),
+		tcell.StyleDefault.Foreground(styles.FgColor.Color()).Background(styles.BgColor.Color()),
+		tcell.StyleDefault.Foreground(styles.ButtonFocusFgColor.Color()).Background(styles.ButtonFocusBgColor.Color()),
 	)
-	f.AddCheckbox("Force:", force, func(_ string, checked bool) {
+	f.AddCheckbox("Force:", force, func(checked bool) {
 		force = checked
 	})
 	f.AddButton("Cancel", func() {
@@ -73,7 +74,7 @@ func ShowDelete(styles *config.Dialog, pages *ui.Pages, msg string, ok okFunc, c
 	}
 	f.SetFocus(2)
 
-	confirm := tview.NewModalForm("<Delete>", f)
+	confirm := ui.NewModalForm("<Delete>", f)
 	confirm.SetText(msg)
 	confirm.SetDoneFunc(func(int, string) {
 		dismiss(pages)

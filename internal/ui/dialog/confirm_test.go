@@ -8,7 +8,7 @@ import (
 
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -18,9 +18,9 @@ func TestConfirmDialog(t *testing.T) {
 	a.SetRoot(p, false)
 	ShowConfirm(new(config.Dialog), p, "Blee", "Yo", func() {}, func() {})
 
-	d := p.GetPrimitive(dialogKey).(*tview.ModalForm)
+	d := p.GetPage(dialogKey).(*ui.ModalForm)
 	assert.NotNil(t, d)
 
 	dismiss(p)
-	assert.Nil(t, p.GetPrimitive(dialogKey))
+	assert.Nil(t, p.GetPage(dialogKey))
 }

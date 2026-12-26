@@ -13,8 +13,8 @@ import (
 	"github.com/bl4ko/k9s/internal/dao"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 // ScaleExtender adds scaling extensions.
@@ -73,7 +73,7 @@ func (s *ScaleExtender) showScaleDialog(paths []string) {
 		s.App().Flash().Err(err)
 		return
 	}
-	confirm := tview.NewModalForm("<Scale>", form)
+	confirm := ui.NewModalForm("<Scale>", form)
 	msg := fmt.Sprintf("Scale %s %s?", singularize(s.GVR().R()), paths[0])
 	if len(paths) > 1 {
 		msg = fmt.Sprintf("Scale [%d] %s?", len(paths), s.GVR().R())

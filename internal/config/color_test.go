@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/bl4ko/k9s/internal/config"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"github.com/lucasb-eyer/go-colorful"
 	"github.com/stretchr/testify/assert"
 )

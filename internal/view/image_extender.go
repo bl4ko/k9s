@@ -12,8 +12,8 @@ import (
 	"github.com/bl4ko/k9s/internal/dao"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -84,7 +84,7 @@ func (s *ImageExtender) showImageDialog(path string) error {
 	if err != nil {
 		return err
 	}
-	confirm := tview.NewModalForm("<Set image>", form)
+	confirm := ui.NewModalForm("<Set image>", form)
 	confirm.SetText(fmt.Sprintf("Set image %s %s", s.GVR(), path))
 	confirm.SetDoneFunc(func(int, string) {
 		s.dismissDialog()

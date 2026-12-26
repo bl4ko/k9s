@@ -12,7 +12,7 @@ import (
 	"github.com/bl4ko/k9s/internal/model"
 	"github.com/bl4ko/k9s/internal/slogs"
 	"github.com/bl4ko/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 )
 
 // ValueExtender adds values actions to a given viewer.
