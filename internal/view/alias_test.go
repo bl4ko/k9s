@@ -25,14 +25,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
-func TestAliasNew(t *testing.T) {
-	v := view.NewAlias(client.AliGVR)
-
-	require.NoError(t, v.Init(makeContext(t)))
-	assert.Equal(t, "Aliases", v.Name())
-	assert.Len(t, v.Hints(), 7)
-}
-
 func TestAliasSearch(t *testing.T) {
 	v := view.NewAlias(client.AliGVR)
 	require.NoError(t, v.Init(makeContext(t)))

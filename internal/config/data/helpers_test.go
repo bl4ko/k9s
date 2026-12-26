@@ -6,7 +6,6 @@ package data_test
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/bl4ko/k9s/internal/config/data"
@@ -46,36 +45,26 @@ func TestSanitizeFileName(t *testing.T) {
 	}
 }
 
-func TestHelperInList(t *testing.T) {
-	uu := []struct {
-		item     string
-		list     []string
-		expected bool
-	}{
-		{"a", []string{}, false},
-		{"", []string{}, false},
-		{"", []string{""}, true},
-		{"a", []string{"a", "b", "c", "d"}, true},
-		{"z", []string{"a", "b", "c", "d"}, false},
+func TestEnsureDirPath(t *testing.T) {
+	const mod os.FileMode = 0744
+
+	for _, preCreate := range []bool{false, true} {
+		name := "missing"
+		if preCreate {
+			name = "existing"
+		}
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "k9s-test")
+			if preCreate {
+				require.NoError(t, os.Mkdir(dir, mod))
+			}
+			require.NoError(t, data.EnsureDirPath(filepath.Join(dir, "duh.yaml"), mod))
+
+			p, err := os.Stat(dir)
+			require.NoError(t, err)
+			assert.Equal(t, "drwxr--r--", p.Mode().String())
+		})
 	}
-
-	for _, u := range uu {
-		assert.Equal(t, u.expected, slices.Contains(u.list, u.item))
-	}
-}
-
-func TestEnsureDirPathNone(t *testing.T) {
-	const mod = 0744
-
-	dir := filepath.Join(os.TempDir(), "k9s-test")
-	_ = os.Remove(dir)
-
-	path := filepath.Join(dir, "duh.yaml")
-	require.NoError(t, data.EnsureDirPath(path, mod))
-
-	p, err := os.Stat(dir)
-	require.NoError(t, err)
-	assert.Equal(t, "drwxr--r--", p.Mode().String())
 }
 
 func TestSaveYAML(t *testing.T) {
@@ -93,24 +82,9 @@ func TestSaveYAML(t *testing.T) {
 	require.NoError(t, yaml.Unmarshal(raw, &out))
 	assert.Equal(t, payload{Name: "fred", Count: 3}, out)
 
-	// Rewriting with shorter content must truncate, leaving no stale bytes.
 	require.NoError(t, data.SaveYAML(path, payload{Name: "bo", Count: 7}))
 	raw, err = os.ReadFile(path)
 	require.NoError(t, err)
 	require.NoError(t, yaml.Unmarshal(raw, &out))
 	assert.Equal(t, payload{Name: "bo", Count: 7}, out)
-}
-
-func TestEnsureDirPathNoOpt(t *testing.T) {
-	var mod os.FileMode = 0744
-	dir := filepath.Join(os.TempDir(), "k9s-test")
-	require.NoError(t, os.RemoveAll(dir))
-	require.NoError(t, os.Mkdir(dir, mod))
-
-	path := filepath.Join(dir, "duh.yaml")
-	require.NoError(t, data.EnsureDirPath(path, mod))
-
-	p, err := os.Stat(dir)
-	require.NoError(t, err)
-	assert.Equal(t, "drwxr--r--", p.Mode().String())
 }

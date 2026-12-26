@@ -98,9 +98,8 @@ at '/k9s/info': got array, want object`,
 		t.Run(k, func(t *testing.T) {
 			s := config.NewStyles()
 			err := s.Load(u.f, false)
-			if err != nil {
-				assert.Equal(t, u.err, err.Error())
-			}
+			require.Error(t, err)
+			assert.Equal(t, u.err, err.Error())
 			assert.Equal(t, "#5f9ea0", s.Body().FgColor.String())
 			assert.Equal(t, "#000000", s.Body().BgColor.String())
 			assert.Equal(t, "#000000", s.Table().BgColor.String())

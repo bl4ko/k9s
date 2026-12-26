@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -256,9 +257,10 @@ func TestConfigContexts(t *testing.T) {
 }
 
 func TestConfigDelContext(t *testing.T) {
-	require.NoError(t, cp("./testdata/config.2", "./testdata/config.1"))
+	kubeCfg := filepath.Join(t.TempDir(), "config")
+	require.NoError(t, cp("./testdata/config.2", kubeCfg))
 
-	context, kubeCfg := "duh", "./testdata/config.1"
+	context := "duh"
 	flags := genericclioptions.ConfigFlags{
 		KubeConfig: &kubeCfg,
 		Context:    &context,

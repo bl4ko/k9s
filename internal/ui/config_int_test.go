@@ -4,7 +4,6 @@
 package ui
 
 import (
-	"os"
 	"testing"
 
 	"github.com/bl4ko/k9s/internal/config"
@@ -15,7 +14,7 @@ import (
 )
 
 func Test_activeConfig(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, "/tmp/test-config"))
+	t.Setenv(config.K9sEnvConfigDir, t.TempDir())
 	require.NoError(t, config.InitLocs())
 
 	cl, ct := "cl-1", "ct-1-1"
@@ -27,7 +26,6 @@ func Test_activeConfig(t *testing.T) {
 		"empty": {
 			cfg: &Configurator{},
 		},
-
 		"plain": {
 			cfg: &Configurator{Config: config.NewConfig(
 				mock.NewMockKubeSettings(&genericclioptions.ConfigFlags{
@@ -40,8 +38,7 @@ func Test_activeConfig(t *testing.T) {
 		},
 	}
 
-	for k := range uu {
-		u := uu[k]
+	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
 			cfg := u.cfg
 			if cfg.Config != nil {

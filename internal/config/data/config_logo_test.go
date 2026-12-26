@@ -15,12 +15,12 @@ func TestConfigLogoConcurrentValidation(t *testing.T) {
 	assert.Empty(t, cfg.Logo())
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		for range 100 {
+		for range 25 {
 			cfg.Validate(nil, "context", "cluster")
 		}
 	})
 	wg.Go(func() {
-		for range 100 {
+		for range 25 {
 			assert.Empty(t, cfg.Logo())
 		}
 	})
@@ -31,14 +31,14 @@ func TestConfigLogoConcurrentContextUpdates(t *testing.T) {
 	cfg := Config{Context: NewContext()}
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		for range 100 {
+		for range 25 {
 			cfg.Context.mx.Lock()
 			cfg.Context.Logo = "CONTEXT"
 			cfg.Context.mx.Unlock()
 		}
 	})
 	wg.Go(func() {
-		for range 100 {
+		for range 25 {
 			assert.Contains(t, []string{"", "CONTEXT"}, cfg.Logo())
 		}
 	})

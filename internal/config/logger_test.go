@@ -10,20 +10,18 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestNewLogger(t *testing.T) {
-	l := config.NewLogger()
-	l = l.Validate()
-
-	assert.Equal(t, int64(100), l.TailCount)
-	assert.Equal(t, 5000, l.BufferSize)
-	assert.Equal(t, 50, l.LogBufferSize)
-}
-
 func TestLoggerValidate(t *testing.T) {
-	var l config.Logger
-	l = l.Validate()
+	uu := map[string]config.Logger{
+		"default": config.NewLogger(),
+		"zero":    {},
+	}
 
-	assert.Equal(t, int64(100), l.TailCount)
-	assert.Equal(t, 5000, l.BufferSize)
-	assert.Equal(t, 50, l.LogBufferSize)
+	for k, l := range uu {
+		t.Run(k, func(t *testing.T) {
+			l = l.Validate()
+			assert.Equal(t, int64(100), l.TailCount)
+			assert.Equal(t, 5000, l.BufferSize)
+			assert.Equal(t, 50, l.LogBufferSize)
+		})
+	}
 }

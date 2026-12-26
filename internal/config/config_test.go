@@ -23,9 +23,10 @@ func init() {
 }
 
 func TestConfigSave(t *testing.T) {
-	config.AppConfigFile = "/tmp/k9s-test/k9s.yaml"
+	prev := config.AppConfigFile
+	t.Cleanup(func() { config.AppConfigFile = prev })
+	config.AppConfigFile = filepath.Join(t.TempDir(), "k9s.yaml")
 	cl, ct := "cl-1", "ct-1-1"
-	_ = os.RemoveAll(("/tmp/k9s-test"))
 
 	uu := map[string]struct {
 		ct       string
@@ -539,7 +540,7 @@ func TestConfigSaveFile(t *testing.T) {
 	cfg.K9s.UI.UseFullGVRTitle = true
 	cfg.Validate("ct-1-1", "cl-1")
 
-	path := filepath.Join(os.TempDir(), "k9s.yaml")
+	path := filepath.Join(t.TempDir(), "k9s.yaml")
 	require.NoError(t, cfg.SaveFile(path))
 	raw, err := os.ReadFile(path)
 	require.NoError(t, err)
@@ -554,7 +555,7 @@ func TestConfigReset(t *testing.T) {
 	cfg.Reset()
 	cfg.Validate("ct-1-1", "cl-1")
 
-	path := filepath.Join(os.TempDir(), "k9s.yaml")
+	path := filepath.Join(t.TempDir(), "k9s.yaml")
 	require.NoError(t, cfg.SaveFile(path))
 
 	bb, err := os.ReadFile(path)

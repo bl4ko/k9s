@@ -11,18 +11,19 @@ import (
 )
 
 func TestViewValidate(t *testing.T) {
-	v := data.NewView()
+	uu := map[string]struct {
+		v data.View
+		e string
+	}{
+		"default": {v: *data.NewView(), e: "po"},
+		"blank":   {v: data.View{}, e: "po"},
+		"custom":  {v: data.View{Active: "fred"}, e: "fred"},
+	}
 
-	v.Validate()
-	assert.Equal(t, "po", v.Active)
-
-	v.Active = "fred"
-	v.Validate()
-	assert.Equal(t, "fred", v.Active)
-}
-
-func TestViewValidateBlank(t *testing.T) {
-	var v data.View
-	v.Validate()
-	assert.Equal(t, "po", v.Active)
+	for k, u := range uu {
+		t.Run(k, func(t *testing.T) {
+			u.v.Validate()
+			assert.Equal(t, u.e, u.v.Active)
+		})
+	}
 }

@@ -140,10 +140,9 @@ func TestIsValidNamespace(t *testing.T) {
 		},
 	}
 
-	expiry := 1 * time.Millisecond
 	for k := range uu {
 		u := uu[k]
-		c.cache.Add("validNamespaces", u.cache, expiry)
+		c.cache.Add("validNamespaces", u.cache, time.Minute)
 		t.Run(k, func(t *testing.T) {
 			assert.Equal(t, u.ok, c.IsValidNamespace(u.ns))
 		})
@@ -155,39 +154,39 @@ func TestCheckCacheBool(t *testing.T) {
 
 	const key = "fred"
 	uu := map[string]struct {
-		key                  string
-		val                  any
-		found, actual, sleep bool
+		key           string
+		val           any
+		ttl           time.Duration
+		found, actual bool
 	}{
 		"setTrue": {
 			key:    key,
 			val:    true,
+			ttl:    time.Minute,
 			found:  true,
 			actual: true,
 		},
 		"setFalse": {
 			key:   key,
 			val:   false,
+			ttl:   time.Minute,
 			found: true,
 		},
 		"missing": {
 			key: "blah",
 			val: false,
+			ttl: time.Minute,
 		},
 		"expired": {
-			key:   key,
-			val:   true,
-			sleep: true,
+			key: key,
+			val: true,
+			ttl: -time.Second,
 		},
 	}
 
-	expiry := 1 * time.Millisecond
 	for k := range uu {
 		u := uu[k]
-		c.cache.Add(key, u.val, expiry)
-		if u.sleep {
-			time.Sleep(expiry)
-		}
+		c.cache.Add(key, u.val, u.ttl)
 		t.Run(k, func(t *testing.T) {
 			val, ok := c.checkCacheBool(u.key)
 			assert.Equal(t, u.found, ok)

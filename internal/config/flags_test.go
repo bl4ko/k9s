@@ -4,6 +4,7 @@
 package config_test
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/bl4ko/k9s/internal/config"
@@ -11,12 +12,15 @@ import (
 )
 
 func TestNewFlags(t *testing.T) {
-	config.AppLogFile = "/tmp/k9s-test/k9s.log"
+	prev := config.AppLogFile
+	t.Cleanup(func() { config.AppLogFile = prev })
+	logFile := filepath.Join(t.TempDir(), "k9s.log")
+	config.AppLogFile = logFile
 
 	f := config.NewFlags()
 	assert.InDelta(t, 2.0, *f.RefreshRate, 0.001)
 	assert.Equal(t, "info", *f.LogLevel)
-	assert.Equal(t, "/tmp/k9s-test/k9s.log", *f.LogFile)
+	assert.Equal(t, logFile, *f.LogFile)
 	assert.Empty(t, *f.Command)
 	assert.False(t, *f.Headless)
 	assert.False(t, *f.Logoless)

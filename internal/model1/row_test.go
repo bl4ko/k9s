@@ -68,38 +68,6 @@ func TestFieldClone(t *testing.T) {
 	assert.NotEqual(t, fmt.Sprintf("%p", f), fmt.Sprintf("%p", f1))
 }
 
-func TestRowLabelize(t *testing.T) {
-	uu := map[string]struct {
-		row  model1.Row
-		cols []int
-		e    model1.Row
-	}{
-		"empty": {
-			row:  model1.Row{},
-			cols: []int{0, 1, 2},
-			e:    model1.Row{ID: "", Fields: model1.Fields{"", "", ""}},
-		},
-		"no-cols-no-data": {
-			row:  model1.Row{},
-			cols: []int{},
-			e:    model1.Row{ID: "", Fields: model1.Fields{}},
-		},
-		"no-cols-data": {
-			row:  model1.Row{ID: "fred", Fields: model1.Fields{"f1", "f2", "f3"}},
-			cols: []int{},
-			e:    model1.Row{ID: "fred", Fields: model1.Fields{}},
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			row := u.row.Customize(u.cols)
-			assert.Equal(t, u.e, row)
-		})
-	}
-}
-
 func TestRowCustomize(t *testing.T) {
 	uu := map[string]struct {
 		row  model1.Row

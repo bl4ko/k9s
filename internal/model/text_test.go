@@ -11,69 +11,50 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestNewText(t *testing.T) {
-	m := model.NewText()
+func TestTextFilter(t *testing.T) {
+	uu := map[string]struct {
+		filter   string
+		filtered int
+		matches  int
+		index    int
+	}{
+		"no-filter": {},
+		"rx-match": {
+			filter:   "world",
+			filtered: 1,
+			matches:  1,
+			index:    6,
+		},
+		"fuzzy-match": {
+			filter:   "-f world",
+			filtered: 1,
+			matches:  1,
+			index:    6,
+		},
+		"no-match": {
+			filter:   "blee",
+			filtered: 1,
+		},
+	}
 
-	lis := textLis{}
-	m.AddListener(&lis)
+	for k, u := range uu {
+		t.Run(k, func(t *testing.T) {
+			m := model.NewText()
+			lis := textLis{}
+			m.AddListener(&lis)
+			m.SetText("Hello World\nBumbleBeeTuna")
+			if u.filter != "" {
+				m.Filter(u.filter)
+			}
 
-	m.SetText("Hello World\nBumbleBeeTuna")
-
-	assert.Equal(t, 1, lis.changed)
-	assert.Equal(t, 2, lis.lines)
-	assert.Equal(t, 0, lis.filtered)
-	assert.Equal(t, 0, lis.matches)
+			assert.Equal(t, 1, lis.changed)
+			assert.Equal(t, 2, lis.lines)
+			assert.Equal(t, u.filtered, lis.filtered)
+			assert.Equal(t, u.matches, lis.matches)
+			assert.Equal(t, u.index, lis.index)
+		})
+	}
 }
-
-func TestTextFilterRXMatch(t *testing.T) {
-	m := model.NewText()
-
-	lis := textLis{}
-	m.AddListener(&lis)
-
-	m.SetText("Hello World\nBumbleBeeTuna")
-	m.Filter("world")
-
-	assert.Equal(t, 1, lis.changed)
-	assert.Equal(t, 2, lis.lines)
-	assert.Equal(t, 1, lis.filtered)
-	assert.Equal(t, 1, lis.matches)
-	assert.Equal(t, 6, lis.index)
-}
-
-func TestTextFilterFuzzyMatch(t *testing.T) {
-	m := model.NewText()
-
-	lis := textLis{}
-	m.AddListener(&lis)
-
-	m.SetText("Hello World\nBumbleBeeTuna")
-	m.Filter("-f world")
-
-	assert.Equal(t, 1, lis.changed)
-	assert.Equal(t, 2, lis.lines)
-	assert.Equal(t, 1, lis.filtered)
-	assert.Equal(t, 1, lis.matches)
-	assert.Equal(t, 6, lis.index)
-}
-
-func TestTextFilterNoMatch(t *testing.T) {
-	m := model.NewText()
-
-	lis := textLis{}
-	m.AddListener(&lis)
-
-	m.SetText("Hello World\nBumbleBeeTuna")
-	m.Filter("blee")
-
-	assert.Equal(t, 1, lis.changed)
-	assert.Equal(t, 2, lis.lines)
-	assert.Equal(t, 1, lis.filtered)
-	assert.Equal(t, 0, lis.matches)
-	assert.Equal(t, 0, lis.index)
-}
-
-// Helpers...
 
 type textLis struct {
 	changed, filtered, matches, lines, index int

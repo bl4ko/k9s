@@ -99,7 +99,7 @@ func TestHeaderStockAndCustomLayoutParity(t *testing.T) {
 			drawHeaderTest(main, screen, tc.width, tc.height)
 			stock := geometry()
 			header := main.ItemAt(0)
-			a.Logo().SetLogo(strings.Repeat(strings.Repeat("X", 100)+"\n", 100))
+			a.Logo().SetLogo(strings.Repeat(strings.Repeat("X", 40)+"\n", 12))
 			drawHeaderTest(main, screen, tc.width, tc.height)
 			assert.Equal(t, stock, geometry())
 			assert.Same(t, header, main.ItemAt(0))

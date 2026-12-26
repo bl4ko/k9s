@@ -6,7 +6,6 @@ package data_test
 import (
 	"log/slog"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/bl4ko/k9s/internal/config/data"
@@ -47,13 +46,11 @@ func TestDirLoad(t *testing.T) {
 		},
 
 		"toast": {
-			dir:   "/tmp/data/k9s",
 			flags: makeFlags("cl-test", "ct-test-1"),
 			cfg:   mustLoadConfig("testdata/configs/def_ct.yaml"),
 		},
 
 		"non-sanitized-path": {
-			dir:   "/tmp/data/k9s",
 			flags: makeFlags("arn:aws:eks:eu-central-1:xxx:cluster/fred-blee", "fred-blee"),
 			cfg:   mustLoadConfig("testdata/configs/aws_ct.yaml"),
 		},
@@ -62,17 +59,15 @@ func TestDirLoad(t *testing.T) {
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			assert.NotNil(t, u.cfg, "test config must not be nil")
-			if u.cfg == nil {
-				return
-			}
+			require.NotNil(t, u.cfg, "test config must not be nil")
 
+			dir := u.dir
+			if dir == "" {
+				dir = t.TempDir()
+			}
 			ks := mock.NewMockKubeSettings(u.flags)
-			if strings.Index(u.dir, "/tmp") == 0 {
-				require.NoError(t, mock.EnsureDir(u.dir))
-			}
 
-			d := data.NewDir(u.dir)
+			d := data.NewDir(dir)
 			ct, err := ks.CurrentContext()
 			require.NoError(t, err)
 			if err != nil {

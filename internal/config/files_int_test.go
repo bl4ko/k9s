@@ -4,7 +4,6 @@
 package config
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -14,49 +13,28 @@ import (
 )
 
 func Test_initXDGLocs(t *testing.T) {
-	tmp, err := UserTmpDir()
+	prevConfigDir, prevConfigFile, prevContextsDir := AppConfigDir, AppConfigFile, AppContextsDir
+	prevSkinsDir, prevViewsFile, prevJumpsFile := AppSkinsDir, AppViewsFile, AppJumpsFile
+	prevAliasesFile, prevHotKeysFile := AppAliasesFile, AppHotKeysFile
+	t.Cleanup(func() {
+		AppConfigDir, AppConfigFile, AppContextsDir = prevConfigDir, prevConfigFile, prevContextsDir
+		AppSkinsDir, AppViewsFile, AppJumpsFile = prevSkinsDir, prevViewsFile, prevJumpsFile
+		AppAliasesFile, AppHotKeysFile = prevAliasesFile, prevHotKeysFile
+	})
+
+	tmp := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "k9s-xdg", "config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(tmp, "k9s-xdg", "cache"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(tmp, "k9s-xdg", "state"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(tmp, "k9s-xdg", "data"))
+
+	require.NoError(t, initXDGLocs())
+	assert.Equal(t, filepath.Join(tmp, "k9s-xdg", "config", "k9s"), AppConfigDir)
+	assert.Equal(t, filepath.Join(tmp, "k9s-xdg", "config", "k9s", data.MainConfigFile), AppConfigFile)
+	assert.Equal(t, filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters"), AppContextsDir)
+	assert.Equal(t, filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "cl-1", "ct-1-1", "hotkeys.yaml"), AppContextHotkeysFile("cl-1", "ct-1-1"))
+	assert.Equal(t, filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "cl-1", "ct-1-1", data.MainConfigFile), AppContextConfig("cl-1", "ct-1-1"))
+	hk, err := EnsureHotkeysCfgFile()
 	require.NoError(t, err)
-
-	require.NoError(t, os.Unsetenv("XDG_CONFIG_HOME"))
-	require.NoError(t, os.Unsetenv("XDG_CACHE_HOME"))
-	require.NoError(t, os.Unsetenv("XDG_STATE_HOME"))
-	require.NoError(t, os.Unsetenv("XDG_DATA_HOME"))
-
-	require.NoError(t, os.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "k9s-xdg", "config")))
-	require.NoError(t, os.Setenv("XDG_CACHE_HOME", filepath.Join(tmp, "k9s-xdg", "cache")))
-	require.NoError(t, os.Setenv("XDG_STATE_HOME", filepath.Join(tmp, "k9s-xdg", "state")))
-	require.NoError(t, os.Setenv("XDG_DATA_HOME", filepath.Join(tmp, "k9s-xdg", "data")))
-
-	uu := map[string]struct {
-		configDir          string
-		configFile         string
-		contextsDir        string
-		contextHotkeysFile string
-		contextConfig      string
-		hkFile             string
-	}{
-		"check-env": {
-			configDir:          filepath.Join(tmp, "k9s-xdg", "config", "k9s"),
-			configFile:         filepath.Join(tmp, "k9s-xdg", "config", "k9s", data.MainConfigFile),
-			contextsDir:        filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters"),
-			contextHotkeysFile: filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "cl-1", "ct-1-1", "hotkeys.yaml"),
-			contextConfig:      filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "cl-1", "ct-1-1", data.MainConfigFile),
-			hkFile:             filepath.Join(tmp, "k9s-xdg", "config", "k9s", "hotkeys.yaml"),
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			require.NoError(t, initXDGLocs())
-			assert.Equal(t, u.configDir, AppConfigDir)
-			assert.Equal(t, u.configFile, AppConfigFile)
-			assert.Equal(t, u.contextsDir, AppContextsDir)
-			assert.Equal(t, u.contextHotkeysFile, AppContextHotkeysFile("cl-1", "ct-1-1"))
-			assert.Equal(t, u.contextConfig, AppContextConfig("cl-1", "ct-1-1"))
-			hk, err := EnsureHotkeysCfgFile()
-			require.NoError(t, err)
-			assert.Equal(t, u.hkFile, hk)
-		})
-	}
+	assert.Equal(t, filepath.Join(tmp, "k9s-xdg", "config", "k9s", "hotkeys.yaml"), hk)
 }

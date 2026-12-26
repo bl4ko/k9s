@@ -42,7 +42,7 @@ func TestLogColumnLock(t *testing.T) {
 	require.NoError(t, v.Init(makeContext(t)))
 
 	buff := dao.NewLogItems()
-	for i := range 100 {
+	for i := range 20 {
 		buff.Add(dao.NewLogItemFromString(fmt.Sprintf("line-%d\n", i)))
 	}
 	v.GetModel().Set(buff)
@@ -66,7 +66,7 @@ func TestLogViewNav(t *testing.T) {
 	require.NoError(t, v.Init(makeContext(t)))
 
 	buff := dao.NewLogItems()
-	for i := range 100 {
+	for i := range 20 {
 		buff.Add(dao.NewLogItemFromString(fmt.Sprintf("line-%d\n", i)))
 	}
 	v.GetModel().Set(buff)

@@ -48,26 +48,10 @@ func TestTableNS(t *testing.T) {
 	ta := model.NewTable(client.PodGVR)
 	ta.SetNamespace("blee")
 
+	assert.True(t, ta.Empty())
 	assert.Equal(t, "blee", ta.GetNamespace())
 	assert.False(t, ta.ClusterWide())
 	assert.False(t, ta.InNamespace("zorg"))
-}
-
-func TestTableAddListener(t *testing.T) {
-	ta := model.NewTable(client.PodGVR)
-	ta.SetNamespace("blee")
-
-	assert.True(t, ta.Empty())
-	l := tableListener{}
-	ta.AddListener(&l)
-}
-
-func TestTableRmListener(*testing.T) {
-	ta := model.NewTable(client.PodGVR)
-	ta.SetNamespace("blee")
-
-	l := tableListener{}
-	ta.RemoveListener(&l)
 }
 
 // Helpers...

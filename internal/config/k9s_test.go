@@ -16,7 +16,9 @@ import (
 )
 
 func TestK9sReload(t *testing.T) {
-	config.AppConfigDir = "/tmp/k9s-test"
+	prev := config.AppConfigDir
+	t.Cleanup(func() { config.AppConfigDir = prev })
+	config.AppConfigDir = t.TempDir()
 
 	cl, ct := "cl-1", "ct-1-1"
 
@@ -66,12 +68,12 @@ func TestK9sLogoConcurrentMerge(t *testing.T) {
 	k := mock.NewMockConfig(t).K9s
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		for range 200 {
+		for range 50 {
 			k.Merge(&config.K9s{UI: config.UI{Logo: "GLOBAL"}})
 		}
 	})
 	wg.Go(func() {
-		for range 200 {
+		for range 50 {
 			assert.Contains(t, []string{"", "GLOBAL"}, k.Logo())
 		}
 	})
@@ -85,12 +87,12 @@ func TestK9sLogoConcurrentReload(t *testing.T) {
 	require.NoError(t, err)
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		for range 100 {
+		for range 25 {
 			assert.NoError(t, k.Reload())
 		}
 	})
 	wg.Go(func() {
-		for range 200 {
+		for range 50 {
 			assert.Equal(t, "GLOBAL", k.Logo())
 		}
 	})

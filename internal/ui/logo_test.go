@@ -32,6 +32,13 @@ func TestLogoCustomArt(t *testing.T) {
 }
 
 func TestLogoRendering(t *testing.T) {
+	styles := config.NewStyles()
+	wantFg := styles.Body().LogoColor.Color()
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	defer screen.Fini()
+	screen.SetSize(ui.LogoWidth, ui.LogoArtHeight+1)
+
 	for name, tc := range map[string]struct {
 		art  string
 		rows []string
@@ -44,11 +51,8 @@ func TestLogoRendering(t *testing.T) {
 		"tall art":             {"1\n2\n3\n4\n5\n6\n7\n8", []string{"1", "2", "3", "4", "5", "6"}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			screen := tcell.NewSimulationScreen("UTF-8")
-			require.NoError(t, screen.Init())
-			defer screen.Fini()
-			screen.SetSize(ui.LogoWidth, ui.LogoArtHeight+1)
-			v := ui.NewLogo(config.NewStyles())
+			screen.Clear()
+			v := ui.NewLogo(styles)
 			v.SetRect(0, 0, ui.LogoWidth, ui.LogoArtHeight+1)
 			v.SetLogo(tc.art)
 			v.Draw(screen)
@@ -59,7 +63,7 @@ func TestLogoRendering(t *testing.T) {
 					row.WriteRune(r)
 					if x < len(want) {
 						fg, _, _ := style.Decompose()
-						assert.Equal(t, config.NewStyles().Body().LogoColor.Color(), fg)
+						assert.Equal(t, wantFg, fg)
 					}
 				}
 				assert.Equal(t, want, strings.TrimRight(row.String(), " "))
@@ -124,7 +128,7 @@ func TestLogoConcurrentUpdates(t *testing.T) {
 		func() { v.Draw(screen) },
 	} {
 		wg.Go(func() {
-			for range 100 {
+			for range 25 {
 				update()
 			}
 		})

@@ -20,22 +20,6 @@ func TestNSValidate(t *testing.T) {
 	assert.Equal(t, []string{"default"}, ns.Favorites)
 }
 
-func TestNSValidateMissing(t *testing.T) {
-	ns := data.NewNamespace()
-	ns.Validate(mock.NewMockConnection())
-
-	assert.Equal(t, "default", ns.Active)
-	assert.Equal(t, []string{"default"}, ns.Favorites)
-}
-
-func TestNSValidateNoNS(t *testing.T) {
-	ns := data.NewNamespace()
-	ns.Validate(mock.NewMockConnection())
-
-	assert.Equal(t, "default", ns.Active)
-	assert.Equal(t, []string{"default"}, ns.Favorites)
-}
-
 func TestNsValidateMaxNS(t *testing.T) {
 	allNS := []string{"ns9", "ns8", "ns7", "ns6", "ns5", "ns4", "ns3", "ns2", "ns1", "all", "default"}
 	ns := data.NewNamespace()

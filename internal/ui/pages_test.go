@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestPagesPush(t *testing.T) {
+func TestPagesPushPop(t *testing.T) {
 	c1, c2 := makeComponent("c1"), makeComponent("c2")
 
 	p := ui.NewPages()
@@ -19,16 +19,8 @@ func TestPagesPush(t *testing.T) {
 
 	assert.Equal(t, 2, p.GetPageCount())
 	assert.Equal(t, c2, p.Current())
-}
 
-func TestPagesPop(t *testing.T) {
-	c1, c2 := makeComponent("c1"), makeComponent("c2")
-
-	p := ui.NewPages()
-	p.Push(c1)
-	p.Push(c2)
 	p.Pop()
-
 	assert.Equal(t, 1, p.GetPageCount())
 	assert.Equal(t, c1, p.Current())
 }

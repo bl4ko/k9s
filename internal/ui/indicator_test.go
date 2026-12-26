@@ -12,32 +12,39 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestIndicatorReset(t *testing.T) {
+func TestStatusIndicator(t *testing.T) {
 	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), config.NewStyles())
-	i.SetPermanent("Blee")
-	i.Info("duh")
-	i.Reset()
 
-	assert.Equal(t, "Blee", i.GetText(false))
-}
+	uu := map[string]struct {
+		fn func()
+		e  string
+	}{
+		"info": {
+			fn: func() { i.Info("Blee") },
+			e:  "[lawngreen::b] <Blee> ",
+		},
+		"warn": {
+			fn: func() { i.Warn("Blee") },
+			e:  "[mediumvioletred::b] <Blee> ",
+		},
+		"err": {
+			fn: func() { i.Err("Blee") },
+			e:  "[orangered::b] <Blee> ",
+		},
+		"reset": {
+			fn: func() {
+				i.SetPermanent("Blee")
+				i.Info("duh")
+				i.Reset()
+			},
+			e: "Blee",
+		},
+	}
 
-func TestIndicatorInfo(t *testing.T) {
-	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), config.NewStyles())
-	i.Info("Blee")
-
-	assert.Equal(t, "[lawngreen::b] <Blee> ", i.GetText(false))
-}
-
-func TestIndicatorWarn(t *testing.T) {
-	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), config.NewStyles())
-	i.Warn("Blee")
-
-	assert.Equal(t, "[mediumvioletred::b] <Blee> ", i.GetText(false))
-}
-
-func TestIndicatorErr(t *testing.T) {
-	i := ui.NewStatusIndicator(ui.NewApp(mock.NewMockConfig(t), ""), config.NewStyles())
-	i.Err("Blee")
-
-	assert.Equal(t, "[orangered::b] <Blee> ", i.GetText(false))
+	for k, u := range uu {
+		t.Run(k, func(t *testing.T) {
+			u.fn()
+			assert.Equal(t, u.e, i.GetText(false))
+		})
+	}
 }

@@ -13,7 +13,6 @@ import (
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/config"
-	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -110,6 +109,8 @@ func TestAliasDefine(t *testing.T) {
 }
 
 func TestAliasesLoad(t *testing.T) {
+	prev := config.AppConfigDir
+	t.Cleanup(func() { config.AppConfigDir = prev })
 	config.AppConfigDir = "testdata/aliases"
 	a := config.NewAliases()
 	require.NoError(t, a.Load(path.Join(config.AppConfigDir, "plain.yaml")))
@@ -138,10 +139,10 @@ func TestAliasesLoadFileInvalidYAML(t *testing.T) {
 }
 
 func TestAliasesSave(t *testing.T) {
-	require.NoError(t, data.EnsureFullPath("/tmp/test-aliases", data.DefaultDirMod))
-	defer require.NoError(t, os.RemoveAll("/tmp/test-aliases"))
+	prev := config.AppAliasesFile
+	t.Cleanup(func() { config.AppAliasesFile = prev })
 
-	config.AppAliasesFile = "/tmp/test-aliases/aliases.yaml"
+	config.AppAliasesFile = path.Join(t.TempDir(), "aliases.yaml")
 	a := testAliases()
 	c := len(a.Alias)
 
