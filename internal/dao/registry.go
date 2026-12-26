@@ -13,7 +13,6 @@ import (
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/slogs"
-	apiext "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
@@ -379,22 +378,6 @@ func addUnstructuredCRDProperties(m ResourceMetas, obj map[string]any) {
 			if _, hasScale := sub["scale"]; hasScale && !slices.Contains(meta.Categories, scaleCat) {
 				meta.Categories = append(meta.Categories, scaleCat)
 			}
-		}
-		m[gvr] = meta
-	}
-}
-
-func addCRDProperties(m ResourceMetas, crd *apiext.CustomResourceDefinition) {
-	for gvr, version := range client.NewGVRFromCRD(crd) {
-		meta, ok := m[gvr]
-		if !ok {
-			continue
-		}
-		if !slices.Contains(meta.Categories, crdCat) {
-			meta.Categories = append(meta.Categories, crdCat)
-		}
-		if version.Subresources != nil && version.Subresources.Scale != nil && !slices.Contains(meta.Categories, scaleCat) {
-			meta.Categories = append(meta.Categories, scaleCat)
 		}
 		m[gvr] = meta
 	}

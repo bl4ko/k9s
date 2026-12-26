@@ -7,10 +7,10 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
+	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
-
-	"github.com/atotto/clipboard"
 )
 
 const (
@@ -36,16 +36,45 @@ func clipboardWrite(text string) error {
 
 	switch clipboardMode() {
 	case clipboardModeNative:
-		return clipboard.WriteAll(text)
+		return writeNativeClipboard(text)
 	case clipboardModeOSC52:
 		return writeOSC52(text)
 	default:
-		if err := clipboard.WriteAll(text); err == nil {
+		if err := writeNativeClipboard(text); err == nil {
 			return nil
 		}
 
 		return writeOSC52(text)
 	}
+}
+
+func writeNativeClipboard(text string) error {
+	var candidates [][]string
+	switch runtime.GOOS {
+	case "darwin":
+		candidates = [][]string{{"pbcopy"}}
+	case "windows":
+		candidates = [][]string{{"clip.exe"}}
+	default:
+		if os.Getenv("WAYLAND_DISPLAY") != "" {
+			candidates = append(candidates, []string{"wl-copy"})
+		}
+		candidates = append(candidates,
+			[]string{"xclip", "-selection", "clipboard"},
+			[]string{"xsel", "--clipboard", "--input"},
+			[]string{"wl-copy"},
+		)
+	}
+	for _, argv := range candidates {
+		bin, err := exec.LookPath(argv[0])
+		if err != nil {
+			continue
+		}
+		cmd := exec.Command(bin, argv[1:]...)
+		cmd.Stdin = strings.NewReader(text)
+		return cmd.Run()
+	}
+	return fmt.Errorf("no native clipboard utility found")
 }
 
 func clipboardMode() string {

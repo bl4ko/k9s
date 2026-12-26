@@ -13,7 +13,6 @@ import (
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/render/helm"
-	"helm.sh/helm/v3/pkg/action"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -25,62 +24,46 @@ var (
 	_ Valuer    = (*HelmHistory)(nil)
 )
 
-// HelmHistory represents a helm chart.
+// HelmHistory represents a helm chart revision history.
 type HelmHistory struct {
 	NonResource
 }
 
-// List returns a collection of resources.
+// List returns all revisions for the release in ctx.
 func (h *HelmHistory) List(ctx context.Context, _ string) ([]runtime.Object, error) {
 	path, ok := ctx.Value(internal.KeyFQN).(string)
 	if !ok {
 		return nil, fmt.Errorf("expecting FQN in context")
 	}
 	ns, n := client.Namespaced(path)
-
-	cfg, err := ensureHelmConfig(h.Client().Config().Flags(), ns)
+	rels, err := listHelmReleases(ctx, h.Client(), ns, n)
 	if err != nil {
 		return nil, err
 	}
 
-	hh, err := action.NewHistory(cfg).Run(n)
-	if err != nil {
-		return nil, err
-	}
-
-	oo := make([]runtime.Object, 0, len(hh))
-	for _, r := range hh {
+	oo := make([]runtime.Object, 0, len(rels))
+	for _, r := range rels {
 		oo = append(oo, helm.ReleaseRes{Release: r})
 	}
-
 	return oo, nil
 }
 
-// Get returns a resource.
-func (h *HelmHistory) Get(_ context.Context, path string) (runtime.Object, error) {
+// Get returns a specific revision of a release.
+func (h *HelmHistory) Get(ctx context.Context, path string) (runtime.Object, error) {
 	fqn, rev, found := strings.Cut(path, ":")
 	if !found || rev == "" {
 		return nil, fmt.Errorf("invalid path %q", path)
 	}
-
 	ns, n := client.Namespaced(fqn)
-	cfg, err := ensureHelmConfig(h.Client().Config().Flags(), ns)
+	ver, err := strconv.Atoi(rev)
 	if err != nil {
 		return nil, err
 	}
-
-	getter := action.NewGet(cfg)
-	getter.Version, err = strconv.Atoi(rev)
+	rel, err := getHelmRelease(ctx, h.Client(), ns, n, ver)
 	if err != nil {
 		return nil, err
 	}
-
-	resp, err := getter.Run(n)
-	if err != nil {
-		return nil, err
-	}
-
-	return helm.ReleaseRes{Release: resp}, nil
+	return helm.ReleaseRes{Release: rel}, nil
 }
 
 // Describe returns the chart notes.
@@ -89,12 +72,13 @@ func (h *HelmHistory) Describe(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-
 	resp, ok := rel.(helm.ReleaseRes)
 	if !ok {
 		return "", fmt.Errorf("expected helm.ReleaseRes, but got %T", rel)
 	}
-
+	if resp.Release.Info == nil {
+		return "", nil
+	}
 	return resp.Release.Info.Notes, nil
 }
 
@@ -104,22 +88,19 @@ func (h *HelmHistory) ToYAML(path string, _ bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-
 	resp, ok := rel.(helm.ReleaseRes)
 	if !ok {
 		return "", fmt.Errorf("expected helm.ReleaseRes, but got %T", rel)
 	}
-
 	return resp.Release.Manifest, nil
 }
 
-// GetValues return the config for this chart.
+// GetValues returns the values for a release revision.
 func (h *HelmHistory) GetValues(path string, allValues bool) ([]byte, error) {
 	rel, err := h.Get(context.Background(), path)
 	if err != nil {
 		return nil, err
 	}
-
 	resp, ok := rel.(helm.ReleaseRes)
 	if !ok {
 		return nil, fmt.Errorf("expected helm.ReleaseRes, but got %T", rel)
@@ -127,47 +108,25 @@ func (h *HelmHistory) GetValues(path string, allValues bool) ([]byte, error) {
 
 	var content any
 	if allValues {
-		content = resp.Release.Chart.Values
+		if resp.Release.Chart != nil {
+			content = resp.Release.Chart.Values
+		}
 	} else {
 		content = resp.Release.Config
 	}
-
 	return data.WriteYAML(content)
 }
 
-func (h *HelmHistory) Rollback(_ context.Context, path, rev string) error {
+func (h *HelmHistory) Rollback(ctx context.Context, path, rev string) error {
 	ns, n := client.Namespaced(path)
-	cfg, err := ensureHelmConfig(h.Client().Config().Flags(), ns)
-	if err != nil {
-		return err
-	}
-
-	ver, err := strconv.Atoi(rev)
-	if err != nil {
+	if _, err := strconv.Atoi(rev); err != nil {
 		return fmt.Errorf("could not convert revision to a number: %w", err)
 	}
-	clt := action.NewRollback(cfg)
-	clt.Version = ver
-
-	return clt.Run(n)
+	return runHelmCLI(ctx, h.Client().Config().Flags(), ns, "rollback", n, rev)
 }
 
-// Delete uninstall a Helm.
-func (h *HelmHistory) Delete(_ context.Context, path string, _ *metav1.DeletionPropagation, _ Grace) error {
+// Delete uninstalls a Helm release.
+func (h *HelmHistory) Delete(ctx context.Context, path string, _ *metav1.DeletionPropagation, _ Grace) error {
 	ns, n := client.Namespaced(path)
-	cfg, err := ensureHelmConfig(h.Client().Config().Flags(), ns)
-	if err != nil {
-		return err
-	}
-
-	res, err := action.NewUninstall(cfg).Run(n)
-	if err != nil {
-		return err
-	}
-
-	if res != nil && res.Info != "" {
-		return fmt.Errorf("%s", res.Info)
-	}
-
-	return nil
+	return runHelmCLI(ctx, h.Client().Config().Flags(), ns, "uninstall", n)
 }

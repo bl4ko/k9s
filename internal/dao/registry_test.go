@@ -10,7 +10,6 @@ import (
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	apiext "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -81,20 +80,20 @@ func TestAddCRDPropertiesMarksK8sIOCRD(t *testing.T) {
 		gatewayGVR: gatewayMeta,
 		ingressGVR: ingressMeta,
 	}
-	crd := apiext.CustomResourceDefinition{
-		Spec: apiext.CustomResourceDefinitionSpec{
-			Group: "gateway.networking.k8s.io",
-			Names: apiext.CustomResourceDefinitionNames{
-				Plural: "httproutes",
-				Kind:   "HTTPRoute",
+	crd := map[string]any{
+		"spec": map[string]any{
+			"group": "gateway.networking.k8s.io",
+			"names": map[string]any{
+				"plural": "httproutes",
+				"kind":   "HTTPRoute",
 			},
-			Versions: []apiext.CustomResourceDefinitionVersion{
-				{Name: "v1", Served: true},
+			"versions": []any{
+				map[string]any{"name": "v1", "served": true},
 			},
 		},
 	}
 
-	addCRDProperties(metas, &crd)
+	addUnstructuredCRDProperties(metas, crd)
 
 	assert.True(t, IsCRD(gatewayMeta))
 	assert.Equal(t, []string{"gateway-api", crdCat}, gatewayMeta.Categories)

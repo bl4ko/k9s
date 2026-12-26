@@ -48,15 +48,24 @@ func (c History) Render(o any, _ string, r *model1.Row) error {
 		return fmt.Errorf("expected HistoryRes, but got %T", o)
 	}
 
-	r.ID = client.FQN(h.Release.Namespace, h.Release.Name)
-	r.ID += ":" + strconv.Itoa(h.Release.Version)
+	var status, desc, chartName, appVersion string
+	if h.Release.Info != nil {
+		status = h.Release.Info.Status
+		desc = h.Release.Info.Description
+	}
+	if h.Release.Chart != nil && h.Release.Chart.Metadata != nil {
+		chartName = h.Release.Chart.Metadata.Name + "-" + h.Release.Chart.Metadata.Version
+		appVersion = h.Release.Chart.Metadata.AppVersion
+	}
+
+	r.ID = client.FQN(h.Release.Namespace, h.Release.Name) + ":" + strconv.Itoa(h.Release.Version)
 	r.Fields = model1.Fields{
 		strconv.Itoa(h.Release.Version),
-		h.Release.Info.Status.String(),
-		h.Release.Chart.Metadata.Name + "-" + h.Release.Chart.Metadata.Version,
-		h.Release.Chart.Metadata.AppVersion,
-		h.Release.Info.Description,
-		render.AsStatus(c.diagnose(h.Release.Info.Status.String())),
+		status,
+		chartName,
+		appVersion,
+		desc,
+		render.AsStatus(c.diagnose(status)),
 	}
 
 	return nil

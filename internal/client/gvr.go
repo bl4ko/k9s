@@ -12,7 +12,6 @@ import (
 
 	"github.com/bl4ko/k9s/internal/slogs"
 	"go.yaml.in/yaml/v3"
-	apiext "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
@@ -98,24 +97,6 @@ func (g *GVR) WithSubResource(sub string) *GVR {
 // NewGVRFromMeta builds a gvr from resource metadata.
 func NewGVRFromMeta(a *metav1.APIResource) *GVR {
 	return NewGVR(path.Join(a.Group, a.Version, a.Name))
-}
-
-// NewGVRFromCRD builds a gvr from a custom resource definition.
-func NewGVRFromCRD(crd *apiext.CustomResourceDefinition) map[*GVR]*apiext.CustomResourceDefinitionVersion {
-	mm := make(map[*GVR]*apiext.CustomResourceDefinitionVersion, len(crd.Spec.Versions))
-	for _, v := range crd.Spec.Versions {
-		if v.Served && !v.Deprecated {
-			gvr := NewGVRFromMeta(&metav1.APIResource{
-				Kind:    crd.Spec.Names.Kind,
-				Group:   crd.Spec.Group,
-				Name:    crd.Spec.Names.Plural,
-				Version: v.Name,
-			})
-			mm[gvr] = &v
-		}
-	}
-
-	return mm
 }
 
 // FromGVAndR builds a gvr from a group/version and resource.

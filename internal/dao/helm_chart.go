@@ -5,18 +5,12 @@ package dao
 
 import (
 	"context"
-	"fmt"
-	"log/slog"
-	"os"
 
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/render/helm"
-	"github.com/bl4ko/k9s/internal/slogs"
-	"helm.sh/helm/v3/pkg/action"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
 )
 
 var (
@@ -31,142 +25,96 @@ type HelmChart struct {
 	NonResource
 }
 
-// List returns a collection of resources.
-func (h *HelmChart) List(_ context.Context, ns string) ([]runtime.Object, error) {
-	cfg, err := ensureHelmConfig(h.Client().Config().Flags(), ns)
+// List returns the latest revision of each release in ns.
+func (h *HelmChart) List(ctx context.Context, ns string) ([]runtime.Object, error) {
+	rels, err := listHelmReleases(ctx, h.Client(), ns, "")
 	if err != nil {
 		return nil, err
 	}
 
-	list := action.NewList(cfg)
-	list.All = true
-	list.SetStateMask()
-	rr, err := list.Run()
-	if err != nil {
-		return nil, err
+	latest := make(map[string]*helm.Release, len(rels))
+	order := make([]string, 0, len(rels))
+	for _, r := range rels {
+		key := client.FQN(r.Namespace, r.Name)
+		if prev, ok := latest[key]; !ok {
+			order = append(order, key)
+			latest[key] = r
+		} else if r.Version >= prev.Version {
+			latest[key] = r
+		}
 	}
 
-	oo := make([]runtime.Object, 0, len(rr))
-	for _, r := range rr {
-		oo = append(oo, helm.ReleaseRes{Release: r})
+	oo := make([]runtime.Object, 0, len(order))
+	for _, key := range order {
+		oo = append(oo, helm.ReleaseRes{Release: latest[key]})
 	}
-
 	return oo, nil
 }
 
 // Get returns a resource.
-func (h *HelmChart) Get(_ context.Context, path string) (runtime.Object, error) {
+func (h *HelmChart) Get(ctx context.Context, path string) (runtime.Object, error) {
 	ns, n := client.Namespaced(path)
-	cfg, err := ensureHelmConfig(h.Client().Config().Flags(), ns)
+	rel, err := getHelmRelease(ctx, h.Client(), ns, n, 0)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := action.NewGet(cfg).Run(n)
-	if err != nil {
-		return nil, err
-	}
-
-	return helm.ReleaseRes{Release: resp}, nil
+	return helm.ReleaseRes{Release: rel}, nil
 }
 
-// GetValues returns values for a release
+// GetValues returns values for a release.
 func (h *HelmChart) GetValues(path string, allValues bool) ([]byte, error) {
 	ns, n := client.Namespaced(path)
-	cfg, err := ensureHelmConfig(h.Client().Config().Flags(), ns)
+	rel, err := getHelmRelease(context.Background(), h.Client(), ns, n, 0)
 	if err != nil {
 		return nil, err
 	}
-	vals := action.NewGetValues(cfg)
-	vals.AllValues = allValues
-	resp, err := vals.Run(n)
-	if err != nil {
-		return nil, err
+	var vals map[string]any
+	if allValues {
+		var defaults map[string]any
+		if rel.Chart != nil {
+			defaults = rel.Chart.Values
+		}
+		vals = coalesceHelmValues(defaults, rel.Config)
+	} else {
+		vals = rel.Config
 	}
-
-	return data.WriteYAML(resp)
+	return data.WriteYAML(vals)
 }
 
 // Describe returns the chart notes.
 func (h *HelmChart) Describe(path string) (string, error) {
 	ns, n := client.Namespaced(path)
-	cfg, err := ensureHelmConfig(h.Client().Config().Flags(), ns)
+	rel, err := getHelmRelease(context.Background(), h.Client(), ns, n, 0)
 	if err != nil {
 		return "", err
 	}
-	resp, err := action.NewGet(cfg).Run(n)
-	if err != nil {
-		return "", err
+	if rel.Info == nil {
+		return "", nil
 	}
-
-	return resp.Info.Notes, nil
+	return rel.Info.Notes, nil
 }
 
 // ToYAML returns the chart manifest.
 func (h *HelmChart) ToYAML(path string, _ bool) (string, error) {
 	ns, n := client.Namespaced(path)
-	cfg, err := ensureHelmConfig(h.Client().Config().Flags(), ns)
+	rel, err := getHelmRelease(context.Background(), h.Client(), ns, n, 0)
 	if err != nil {
 		return "", err
 	}
-	resp, err := action.NewGet(cfg).Run(n)
-	if err != nil {
-		return "", err
-	}
-
-	return resp.Manifest, nil
+	return rel.Manifest, nil
 }
 
-// Delete uninstall a HelmChart.
-func (h *HelmChart) Delete(_ context.Context, path string, _ *metav1.DeletionPropagation, _ Grace) error {
+// Delete uninstalls a HelmChart.
+func (h *HelmChart) Delete(ctx context.Context, path string, _ *metav1.DeletionPropagation, _ Grace) error {
 	return h.Uninstall(path, false)
 }
 
-// Uninstall uninstalls a HelmChart.
+// Uninstall uninstalls a HelmChart via the helm CLI.
 func (h *HelmChart) Uninstall(path string, keepHist bool) error {
 	ns, n := client.Namespaced(path)
-	flags := h.Client().Config().Flags()
-	cfg, err := ensureHelmConfig(flags, ns)
-	if err != nil {
-		return err
+	args := []string{"uninstall", n}
+	if keepHist {
+		args = append(args, "--keep-history")
 	}
-
-	u := action.NewUninstall(cfg)
-	u.KeepHistory = keepHist
-	res, err := u.Run(n)
-	if err != nil {
-		return err
-	}
-	if res != nil && res.Info != "" {
-		return fmt.Errorf("%s", res.Info)
-	}
-
-	return nil
-}
-
-// ensureHelmConfig return a new configuration.
-func ensureHelmConfig(flags *genericclioptions.ConfigFlags, ns string) (*action.Configuration, error) {
-	settings := &genericclioptions.ConfigFlags{
-		Namespace:        &ns,
-		Context:          flags.Context,
-		BearerToken:      flags.BearerToken,
-		APIServer:        flags.APIServer,
-		CAFile:           flags.CAFile,
-		KubeConfig:       flags.KubeConfig,
-		Impersonate:      flags.Impersonate,
-		Insecure:         flags.Insecure,
-		TLSServerName:    flags.TLSServerName,
-		ImpersonateGroup: flags.ImpersonateGroup,
-		WrapConfigFn:     flags.WrapConfigFn,
-	}
-	cfg := new(action.Configuration)
-	err := cfg.Init(settings, ns, os.Getenv("HELM_DRIVER"), helmLogger)
-
-	return cfg, err
-}
-
-func helmLogger(fmat string, args ...any) {
-	slog.Debug("Log",
-		slogs.Log, fmt.Sprintf(fmat, args...),
-		slogs.Subsys, "helm",
-	)
+	return runHelmCLI(context.Background(), h.Client().Config().Flags(), ns, args...)
 }
