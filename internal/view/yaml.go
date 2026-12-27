@@ -29,7 +29,7 @@ func colorizeYAMLWithHighlight(style config.Yaml, matchColor config.Color, raw s
 	valPrefix := "[" + style.ValueColor.String() + "::]"
 	matchPrefix := ""
 	if matchColor != "" {
-		matchPrefix = "[" + matchColor.String() + "::bu]"
+		matchPrefix = "[" + matchColor.String() + "::b]"
 	}
 
 	var out strings.Builder

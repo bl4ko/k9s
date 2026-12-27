@@ -98,4 +98,46 @@ func TestDescribeSearchHighlightsPreservePlainText(t *testing.T) {
 	require.NoError(t, v.Init(context.Background()))
 	v.text.SetText(formatted)
 	assert.Equal(t, strings.Join(lines, "\n"), sanitizeEsc(v.text.GetText(true)))
+
+	sc := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, sc.Init())
+	defer sc.Fini()
+	sc.SetSize(80, 10)
+	v.SetRect(0, 0, 80, 10)
+	v.Draw(sc)
+	for y := 1; y < 10; y++ {
+		for x := range 80 {
+			_, _, st, _ := sc.GetContent(x, y)
+			_, _, attr := st.Decompose()
+			assert.Zero(t, attr&tcell.AttrUnderline, "unexpected underline at (%d,%d)", x, y)
+		}
+	}
+}
+
+func TestLiveViewHalfPageScroll(t *testing.T) {
+	v := NewLiveView(NewApp(mock.NewMockConfig(t)), describeAction, nil)
+	require.NoError(t, v.Init(context.Background()))
+
+	lines := make([]string, 100)
+	for i := range lines {
+		lines[i] = "line"
+	}
+	v.text.SetText(strings.Join(lines, "\n"))
+
+	sc := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, sc.Init())
+	defer sc.Fini()
+	sc.SetSize(80, 21)
+	v.SetRect(0, 0, 80, 21)
+	v.Draw(sc)
+
+	assert.Nil(t, v.keyboard(tcell.NewEventKey(tcell.KeyCtrlD, 0, tcell.ModCtrl)))
+	v.Draw(sc)
+	row, _ := v.text.GetScrollOffset()
+	assert.Equal(t, 10, row)
+
+	assert.Nil(t, v.keyboard(tcell.NewEventKey(tcell.KeyCtrlU, 0, tcell.ModCtrl)))
+	v.Draw(sc)
+	row, _ = v.text.GetScrollOffset()
+	assert.Equal(t, 0, row)
 }

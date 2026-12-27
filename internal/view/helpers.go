@@ -249,6 +249,13 @@ func decorateCpuMemHeaderRows(app *App, data *model1.TableData) {
 	}
 }
 
+func scrollTextHalfPage(tv *tview.TextView, delta int) {
+	_, _, _, h := tv.GetInnerRect()
+	step := max(h/2, 1)
+	row, col := tv.GetScrollOffset()
+	tv.ScrollTo(max(row+delta*step, 0), col)
+}
+
 func matchTag(i int, s string) string {
 	return `<<<"search_` + strconv.Itoa(i) + `">>>` + s + `<<<"">>>`
 }

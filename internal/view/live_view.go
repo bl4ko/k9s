@@ -176,6 +176,8 @@ func (v *LiveView) bindKeys() {
 		ui.KeyR:         ui.NewKeyAction("Toggle Auto-Refresh", v.toggleRefreshCmd, true),
 		ui.KeyN:         ui.NewKeyAction("Next Match", v.nextCmd, true),
 		ui.KeyShiftN:    ui.NewKeyAction("Prev Match", v.prevCmd, true),
+		tcell.KeyCtrlU:  ui.NewKeyAction("Half-Page Up", v.scrollHalfPageCmd(-1), false),
+		tcell.KeyCtrlD:  ui.NewKeyAction("Half-Page Down", v.scrollHalfPageCmd(1), false),
 		ui.KeySlash:     ui.NewSharedKeyAction("Filter Mode", v.activateCmd, false),
 		tcell.KeyDelete: ui.NewSharedKeyAction("Erase", v.eraseCmd, false),
 	})
@@ -319,6 +321,16 @@ func (v *LiveView) toggleFullScreenCmd(evt *tcell.EventKey) *tcell.EventKey {
 	v.setFullScreen(!v.fullScreen)
 
 	return nil
+}
+
+func (v *LiveView) scrollHalfPageCmd(delta int) func(*tcell.EventKey) *tcell.EventKey {
+	return func(evt *tcell.EventKey) *tcell.EventKey {
+		if v.app.InCmdMode() {
+			return evt
+		}
+		scrollTextHalfPage(v.text, delta)
+		return nil
+	}
 }
 
 func (v *LiveView) toggleWrapCmd(evt *tcell.EventKey) *tcell.EventKey {

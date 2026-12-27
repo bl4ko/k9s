@@ -264,9 +264,21 @@ func (l *Log) bindKeys() {
 		ui.KeyT:         ui.NewKeyAction("Toggle Timestamp", l.toggleTimestampCmd, true),
 		ui.KeyW:         ui.NewKeyAction("Toggle Wrap", l.toggleTextWrapCmd, true),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(l.app.Flash(), l.logs.TextView), true),
+		tcell.KeyCtrlU:  ui.NewKeyAction("Half-Page Up", l.scrollHalfPageCmd(-1), false),
+		tcell.KeyCtrlD:  ui.NewKeyAction("Half-Page Down", l.scrollHalfPageCmd(1), false),
 	})
 	if l.model.HasDefaultContainer() {
 		l.logs.Actions().Add(ui.KeyA, ui.NewKeyAction("Toggle AllContainers", l.toggleAllContainers, true))
+	}
+}
+
+func (l *Log) scrollHalfPageCmd(delta int) func(*tcell.EventKey) *tcell.EventKey {
+	return func(evt *tcell.EventKey) *tcell.EventKey {
+		if l.app.InCmdMode() {
+			return evt
+		}
+		scrollTextHalfPage(l.logs.TextView, delta)
+		return nil
 	}
 }
 

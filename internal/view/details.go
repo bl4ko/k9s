@@ -143,6 +143,8 @@ func (d *Details) bindKeys() {
 		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", d.toggleFullScreenCmd, true),
 		ui.KeyN:         ui.NewKeyAction("Next Match", d.nextCmd, true),
 		ui.KeyShiftN:    ui.NewKeyAction("Prev Match", d.prevCmd, true),
+		tcell.KeyCtrlU:  ui.NewKeyAction("Half-Page Up", d.scrollHalfPageCmd(-1), false),
+		tcell.KeyCtrlD:  ui.NewKeyAction("Half-Page Down", d.scrollHalfPageCmd(1), false),
 		ui.KeySlash:     ui.NewSharedKeyAction("Filter Mode", d.activateCmd, false),
 		tcell.KeyDelete: ui.NewSharedKeyAction("Erase", d.eraseCmd, false),
 	})
@@ -210,6 +212,16 @@ func (d *Details) Hints() model.MenuHints {
 // ExtraHints returns additional hints.
 func (*Details) ExtraHints() map[string]string {
 	return nil
+}
+
+func (d *Details) scrollHalfPageCmd(delta int) func(*tcell.EventKey) *tcell.EventKey {
+	return func(evt *tcell.EventKey) *tcell.EventKey {
+		if d.app.InCmdMode() {
+			return evt
+		}
+		scrollTextHalfPage(d.text, delta)
+		return nil
+	}
 }
 
 func (d *Details) nextCmd(evt *tcell.EventKey) *tcell.EventKey {

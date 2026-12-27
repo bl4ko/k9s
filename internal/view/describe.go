@@ -40,7 +40,7 @@ func newDescribePalette(s *config.Styles) describePalette {
 		good:    "[" + st.AddColor.String() + "::-]",
 		warn:    "[" + st.PendingColor.String() + "::-]",
 		bad:     "[" + st.ErrorColor.String() + "::b]",
-		match:   "[" + st.HighlightColor.String() + "::bu]",
+		match:   "[" + st.HighlightColor.String() + "::b]",
 	}
 }
 
