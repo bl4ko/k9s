@@ -161,6 +161,9 @@ func writeDescribeLine(out *strings.Builder, line string, nextIndented, nextIsDa
 	}
 
 	out.WriteString(line[:leadEnd])
+	if writeDescribeTaint(out, trimmed, hasRegion, pal) {
+		return ""
+	}
 	if eqRel := findLabelEquals(trimmed); eqRel > 0 {
 		writeSeg(trimmed[:eqRel], pal.subKey)
 		out.WriteString(pal.colon)
@@ -191,6 +194,9 @@ func writeDescribeValue(out *strings.Builder, val string, hasRegion bool, pal de
 		writeSeg(val, pal.muted)
 		return
 	}
+	if writeDescribeTaint(out, val, hasRegion, pal) {
+		return
+	}
 	if eqRel := findLabelEquals(val); eqRel > 0 {
 		writeSeg(val[:eqRel], pal.subKey)
 		out.WriteString(pal.colon)
@@ -213,6 +219,51 @@ func writeDescribeValue(out *strings.Builder, val string, hasRegion bool, pal de
 	writeDescribeTokens(out, val, hasRegion, false, false, pal)
 }
 
+func writeDescribeTaint(out *strings.Builder, s string, hasRegion bool, pal describePalette) bool {
+	if strings.ContainsAny(s, " \t") {
+		return false
+	}
+	colon := strings.LastIndexByte(s, ':')
+	if colon <= 0 || colon+1 >= len(s) {
+		return false
+	}
+	effect := s[colon+1:]
+	cleanEffect := effect
+	if hasRegion {
+		cleanEffect = stripRegionMarkers(effect)
+	}
+	switch cleanEffect {
+	case "NoSchedule", "NoExecute", "PreferNoSchedule":
+	default:
+		return false
+	}
+
+	writeSeg := func(seg, style string) {
+		out.WriteString(style)
+		if !hasRegion {
+			out.WriteString(seg)
+			return
+		}
+		writeRegionHighlighted(out, seg, pal.match, style)
+	}
+
+	head := s[:colon]
+	if eq := strings.IndexByte(head, '='); eq > 0 {
+		writeSeg(head[:eq], pal.subKey)
+		out.WriteString(pal.colon)
+		out.WriteByte('=')
+		if eq+1 < len(head) {
+			writeSeg(head[eq+1:], pal.val)
+		}
+	} else {
+		writeSeg(head, pal.subKey)
+	}
+	out.WriteString(pal.colon)
+	out.WriteByte(':')
+	writeSeg(effect, pal.warn)
+	return true
+}
+
 func writeDescribeTokens(out *strings.Builder, s string, hasRegion, pressureRow, readinessRow bool, pal describePalette) {
 	inMatch := false
 	writeSeg := func(seg, style string) {
@@ -228,6 +279,7 @@ func writeDescribeTokens(out *strings.Builder, s string, hasRegion, pressureRow,
 
 	pos := 0
 	n := len(s)
+	tokIdx := 0
 	for pos < n {
 		if isYAMLWhitespace(s[pos]) {
 			wsStart := pos
@@ -242,8 +294,12 @@ func writeDescribeTokens(out *strings.Builder, s string, hasRegion, pressureRow,
 			pos++
 		}
 		tok := s[tokStart:pos]
-		style := semanticTokenStyle(tok, pressureRow, readinessRow, pal)
+		style := pal.val
+		if !((pressureRow || readinessRow) && tokIdx == 0) {
+			style = semanticTokenStyle(tok, pressureRow, readinessRow, pal)
+		}
 		writeSeg(tok, style)
+		tokIdx++
 	}
 }
 
@@ -308,9 +364,6 @@ func semanticTokenStyle(tok string, pressureRow, readinessRow bool, pal describe
 		"FailedMount", "Killing":
 		return pal.bad
 	default:
-		if strings.HasSuffix(clean, ":NoSchedule") || strings.HasSuffix(clean, ":NoExecute") {
-			return pal.warn
-		}
 		return pal.val
 	}
 }

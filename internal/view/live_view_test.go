@@ -174,3 +174,19 @@ func TestDescribeColonlessTopSections(t *testing.T) {
 	v.text.SetText(formatted)
 	assert.Equal(t, strings.Join(lines, "\n"), sanitizeEsc(v.text.GetText(true)))
 }
+
+func TestDescribeTaintsAndConditionTypeColors(t *testing.T) {
+	styles := config.NewStyles()
+	pal := newDescribePalette(styles)
+	lines := []string{
+		"Taints:       arch=arm64:NoSchedule",
+		"              node-role.kubernetes.io/control-plane:NoSchedule",
+		"Conditions:",
+		"  Ready       True   KubeletReady",
+	}
+
+	formatted, _ := colorizeDescribe(styles, lines, nil)
+	assert.Contains(t, formatted, pal.subKey+"arch"+pal.colon+"="+pal.val+"arm64"+pal.colon+":"+pal.warn+"NoSchedule")
+	assert.Contains(t, formatted, pal.subKey+"node-role.kubernetes.io/control-plane"+pal.colon+":"+pal.warn+"NoSchedule")
+	assert.Contains(t, formatted, "  "+pal.val+"Ready       "+pal.good+"True")
+}
