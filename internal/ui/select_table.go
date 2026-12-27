@@ -103,11 +103,28 @@ func (s *SelectTable) SelectRow(r, c int, broadcast bool) {
 	if !broadcast {
 		s.SetSelectionChangedFunc(nil)
 	}
-	if count := s.model.RowCount(); count > 0 && r-1 > count {
-		r = count + 1
+	rows := s.GetRowCount()
+	switch {
+	case rows <= 1:
+		r, c = 0, 0
+	case r <= 0:
+		r = 1
+	case r >= rows:
+		r = rows - 1
 	}
 	defer s.SetSelectionChangedFunc(s.selectionChanged)
 	s.Select(r, c)
+}
+
+// InputHandler guards against rivo/tview's infinite scan loop when no selectable rows exist.
+func (s *SelectTable) InputHandler() func(event *tcell.EventKey, setFocus func(p tview.Primitive)) {
+	base := s.Table.InputHandler()
+	return s.WrapInputHandler(func(event *tcell.EventKey, setFocus func(p tview.Primitive)) {
+		if s.GetRowCount() <= 1 {
+			return
+		}
+		base(event, setFocus)
+	})
 }
 
 // UpdateSelection refresh selected row.

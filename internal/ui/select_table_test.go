@@ -61,3 +61,33 @@ func TestSelectionChangedUsesCellStyleColor(t *testing.T) {
 	assert.Equal(t, rowColor, bg.TrueColor())
 	assert.Equal(t, tcell.AttrBold, attr)
 }
+
+func TestEmptyTableNavigationDoesNotHang(t *testing.T) {
+	s := SelectTable{
+		Table: tview.NewTable(),
+		marks: sets.New[string](),
+	}
+	s.SetFixed(1, 0)
+	s.SetSelectable(true, false)
+	s.SetCell(0, 0, tview.NewTableCell("NAME").SetSelectable(false))
+	s.Select(5, 0)
+	s.SelectRow(5, 0, false)
+	r, _ := s.GetSelection()
+	assert.Equal(t, 0, r)
+
+	handler := s.InputHandler()
+	for _, ev := range []*tcell.EventKey{
+		tcell.NewEventKey(tcell.KeyUp, 0, 0),
+		tcell.NewEventKey(tcell.KeyDown, 0, 0),
+		tcell.NewEventKey(tcell.KeyHome, 0, 0),
+		tcell.NewEventKey(tcell.KeyEnd, 0, 0),
+		tcell.NewEventKey(tcell.KeyPgUp, 0, 0),
+		tcell.NewEventKey(tcell.KeyPgDn, 0, 0),
+		tcell.NewEventKey(tcell.KeyRune, 'j', 0),
+		tcell.NewEventKey(tcell.KeyRune, 'k', 0),
+		tcell.NewEventKey(tcell.KeyRune, 'g', 0),
+		tcell.NewEventKey(tcell.KeyRune, 'G', 0),
+	} {
+		handler(ev, func(tview.Primitive) {})
+	}
+}
