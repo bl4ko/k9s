@@ -6,7 +6,7 @@
 k9s:
   body:
     fgColor: cadetblue
-    bgColor: black
+    bgColor: default
     logoColor: orange
     logoColorMsg: white
     logoColorInfo: green
@@ -14,21 +14,21 @@ k9s:
     logoColorError: red
   prompt:
     fgColor: cadetblue
-    bgColor: black
+    bgColor: default
     suggestColor: dodgerblue
     border:
       command: aqua
       default: seagreen
   help:
     fgColor: cadetblue
-    bgColor: black
+    bgColor: default
     sectionColor: green
     keyColor: dodgerblue
     numKeyColor: fuchsia
   frame:
     title:
       fgColor: aqua
-      bgColor: black
+      bgColor: default
       highlightColor: fuchsia
       counterColor: papayawhip
       filterColor: seagreen
@@ -58,25 +58,25 @@ k9s:
   views:
     table:
       fgColor: aqua
-      bgColor: black
+      bgColor: default
       cursorFgColor: black
       cursorBgColor: aqua
       markColor: palegreen
       header:
         fgColor: white
-        bgColor: black
+        bgColor: default
         sorterColor: aqua
         selectedSortColumnColor: lightskyblue
     xray:
       fgColor: aqua
-      bgColor: black
+      bgColor: default
       cursorColor: dodgerblue
       cursorTextColor: black
       graphicColor: cadetblue
     charts:
-      bgColor: black
-      dialBgColor: black
-      chartBgColor: black
+      bgColor: default
+      dialBgColor: default
+      chartBgColor: default
       focusFgColor: white
       focusBgColor: orange
       defaultDialColors:
@@ -102,15 +102,15 @@ k9s:
       shortcutColor: aqua
     logs:
       fgColor: lightskyblue
-      bgColor: black
+      bgColor: default
       indicator:
         fgColor: dodgerblue
-        bgColor: black
+        bgColor: default
         toggleOnColor: limegreen
         toggleOffColor: gray
   dialog:
     fgColor: cadetblue
-    bgColor: black
+    bgColor: default
     buttonFgColor: black
     buttonBgColor: darkslateblue
     buttonFocusFgColor: black

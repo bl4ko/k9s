@@ -4,8 +4,8 @@
 
 # Styles...
 foreground: &foreground "#DADEE8"
-background: &background "#30343F"
-current_line: &current_line "#383D4A"
+background: &background "#2E3440"
+current_line: &current_line "#3B4252"
 selection: &selection "#D9DEE8"
 comment: &comment "#8891A7"
 cyan: &cyan "#88C0D0"
@@ -21,7 +21,7 @@ k9s:
   # General K9s styles
   body:
     fgColor: *foreground
-    bgColor: default
+    bgColor: *background
     logoColor: *magenta
   # Command prompt styles
   prompt:
@@ -32,10 +32,17 @@ k9s:
   info:
     fgColor: *blue
     sectionColor: *foreground
+  # Help styles.
+  help:
+    fgColor: *foreground
+    bgColor: *background
+    keyColor: *blue
+    numKeyColor: *cyan
+    sectionColor: *green
   # Dialog styles.
   dialog:
     fgColor: *foreground
-    bgColor: default
+    bgColor: *background
     buttonFgColor: *foreground
     buttonBgColor: *magenta
     buttonFocusFgColor: *yellow
@@ -76,7 +83,7 @@ k9s:
   views:
     # Charts skins...
     charts:
-      bgColor: default
+      bgColor: *background
       defaultDialColors:
         - *magenta
         - *red
@@ -86,16 +93,18 @@ k9s:
     # TableView attributes.
     table:
       fgColor: *foreground
-      bgColor: default
+      bgColor: *background
+      cursorFgColor: *background
+      cursorBgColor: *cyan
       # Header row styles.
       header:
         fgColor: *foreground
-        bgColor: default
+        bgColor: *background
         sorterColor: *cyan
     # Xray view attributes.
     xray:
       fgColor: *foreground
-      bgColor: default
+      bgColor: *background
       cursorColor: *current_line
       graphicColor: *magenta
       showIcons: false
@@ -107,14 +116,9 @@ k9s:
     # Logs styles.
     logs:
       fgColor: *foreground
-      bgColor: default
-      indicator:
-        fgColor: *foreground
-        bgColor: *magenta
-        toggleOnColor: *magenta
-        toggleOffColor: *blue
-    help:
-      fgColor: *foreground
       bgColor: *background
       indicator:
-        fgColor: *red
+        fgColor: *foreground
+        bgColor: *current_line
+        toggleOnColor: *magenta
+        toggleOffColor: *blue

@@ -4,9 +4,12 @@
 package config_test
 
 import (
+	"io/fs"
+	"strings"
 	"testing"
 
 	"github.com/bl4ko/k9s/internal/config"
+	"github.com/bl4ko/k9s/skins"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
@@ -16,7 +19,7 @@ import (
 func TestNewStyle(t *testing.T) {
 	s := config.NewStyles()
 
-	assert.Equal(t, config.Color("black"), s.K9s.Body.BgColor)
+	assert.Equal(t, config.DefaultColor, s.K9s.Body.BgColor)
 	assert.Equal(t, config.Color("cadetblue"), s.K9s.Body.FgColor)
 	assert.Equal(t, config.Color("lightskyblue"), s.K9s.Frame.Status.NewColor)
 }
@@ -43,11 +46,30 @@ func TestSkinHappy(t *testing.T) {
 	s.Update()
 
 	assert.Equal(t, "#1e90ff", s.Body().FgColor.String())
-	assert.Equal(t, "#000000", s.Body().BgColor.String())
-	assert.Equal(t, "#000000", s.Table().BgColor.String())
+	assert.Equal(t, "-", s.Body().BgColor.String())
+	assert.Equal(t, "-", s.Table().BgColor.String())
 	assert.Equal(t, tcell.ColorDodgerBlue.TrueColor(), s.FgColor())
-	assert.Equal(t, tcell.ColorBlack.TrueColor(), s.BgColor())
-	assert.Equal(t, tcell.ColorBlack.TrueColor(), tview.Styles.PrimitiveBackgroundColor)
+	assert.Equal(t, tcell.ColorDefault, s.BgColor())
+	assert.Equal(t, tcell.ColorDefault, tview.Styles.PrimitiveBackgroundColor)
+}
+
+func TestBuiltinSkins(t *testing.T) {
+	entries, err := fs.ReadDir(skins.FS, ".")
+	require.NoError(t, err)
+	require.NotEmpty(t, entries)
+
+	for _, e := range entries {
+		name := strings.TrimSuffix(e.Name(), ".yaml")
+		t.Run(name, func(t *testing.T) {
+			assert.True(t, config.HasBuiltinSkin(name))
+			raw, ok := config.BuiltinSkin(name)
+			require.True(t, ok)
+			s := config.NewStyles()
+			require.NoError(t, s.LoadBytes(raw, false))
+		})
+	}
+	assert.False(t, config.HasBuiltinSkin("../stock"))
+	assert.False(t, config.HasBuiltinSkin("does-not-exist"))
 }
 
 func TestSkinColors(t *testing.T) {
@@ -60,10 +82,12 @@ func TestSkinColors(t *testing.T) {
 		get func(*config.Styles) config.Color
 		e   config.Color
 	}{
-		"everforest-dark": {f: "../../skins/everforest-dark.yaml", get: statusHighlight, e: "#dbbc7f"},
-		"dracula":         {f: "../../skins/dracula.yaml", get: statusHighlight, e: "#ffb86c"},
-		"stock":           {f: "../../skins/stock.yaml", get: yamlColon, e: "white"},
-		"transparent":     {f: "../../skins/transparent.yaml", get: bodyBg, e: "default"},
+		"everforest-dark":  {f: "../../skins/everforest-dark.yaml", get: statusHighlight, e: "#dbbc7f"},
+		"dracula":          {f: "../../skins/dracula.yaml", get: statusHighlight, e: "#ffb86c"},
+		"nord":             {f: "../../skins/nord.yaml", get: bodyBg, e: "#2E3440"},
+		"tokyonight-storm": {f: "../../skins/tokyonight-storm.yaml", get: bodyBg, e: "#24283b"},
+		"stock":            {f: "../../skins/stock.yaml", get: yamlColon, e: "white"},
+		"transparent":      {f: "../../skins/transparent.yaml", get: bodyBg, e: "default"},
 	}
 
 	for k := range uu {
@@ -101,11 +125,11 @@ at '/k9s/info': got array, want object`,
 			require.Error(t, err)
 			assert.Equal(t, u.err, err.Error())
 			assert.Equal(t, "#5f9ea0", s.Body().FgColor.String())
-			assert.Equal(t, "#000000", s.Body().BgColor.String())
-			assert.Equal(t, "#000000", s.Table().BgColor.String())
+			assert.Equal(t, "-", s.Body().BgColor.String())
+			assert.Equal(t, "-", s.Table().BgColor.String())
 			assert.Equal(t, tcell.ColorCadetBlue.TrueColor(), s.FgColor())
-			assert.Equal(t, tcell.ColorBlack.TrueColor(), s.BgColor())
-			assert.Equal(t, tcell.ColorBlack.TrueColor(), tview.Styles.PrimitiveBackgroundColor)
+			assert.Equal(t, tcell.ColorDefault, s.BgColor())
+			assert.Equal(t, tcell.ColorDefault, tview.Styles.PrimitiveBackgroundColor)
 		})
 	}
 }

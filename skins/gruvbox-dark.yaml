@@ -71,7 +71,7 @@ k9s:
       filterColor: *magenta
   views:
     charts:
-      bgColor: background
+      bgColor: *background
       defaultDialColors:
         - *blue
         - *red
@@ -81,7 +81,7 @@ k9s:
     table:
       fgColor: *foreground
       bgColor: *background
-      cursorFgColor: "#fff"
+      cursorFgColor: *background
       cursorBgColor: *current_line
       header:
         fgColor: *foreground

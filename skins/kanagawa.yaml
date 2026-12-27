@@ -107,8 +107,3 @@ k9s:
         bgColor: *background
         toggleOnColor: *red
         toggleOffColor: *grey
-    help:
-      fgColor: *grey
-      bgColor: *background
-      indicator:
-        fgColor: *blue

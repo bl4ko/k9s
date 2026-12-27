@@ -28,7 +28,7 @@ func TestNewCrumbs(t *testing.T) {
 	v.StackPushed(makeComponent("c2"))
 	v.StackPushed(makeComponent("c3"))
 
-	assert.Equal(t, "[#000000:#00ffff:b] <c1> [-:#000000:-] [#000000:#00ffff:b] <c2> [-:#000000:-] [#000000:#ffa500:b] <c3> [-:#000000:-] ", v.GetText(false))
+	assert.Equal(t, "[#000000:#00ffff:b] <c1> [-:-:-] [#000000:#00ffff:b] <c2> [-:-:-] [#000000:#ffa500:b] <c3> [-:-:-] ", v.GetText(false))
 }
 
 // Helpers...
@@ -52,13 +52,13 @@ func (c) InputHandler() func(*tcell.EventKey, func(tview.Primitive)) { return ni
 func (c) MouseHandler() func(action tview.MouseAction, event *tcell.EventMouse, setFocus func(p tview.Primitive)) (consumed bool, capture tview.Primitive) {
 	return nil
 }
-func (c) SetRect(int, int, int, int)             {}
-func (c) GetRect() (a, b, c, d int)              { return 0, 0, 0, 0 }
+func (c) SetRect(int, int, int, int)                        {}
+func (c) GetRect() (a, b, c, d int)                         { return 0, 0, 0, 0 }
 func (c) PasteHandler() func(string, func(tview.Primitive)) { return nil }
-func (c) Focus(func(tview.Primitive))            {}
-func (c) Blur()                                  {}
-func (c) Start()                                 {}
-func (c) Stop()                                  {}
-func (c) Init(context.Context) error             { return nil }
-func (c) SetFilter(string, bool)                 {}
-func (c) SetLabelSelector(labels.Selector, bool) {}
+func (c) Focus(func(tview.Primitive))                       {}
+func (c) Blur()                                             {}
+func (c) Start()                                            {}
+func (c) Stop()                                             {}
+func (c) Init(context.Context) error                        { return nil }
+func (c) SetFilter(string, bool)                            {}
+func (c) SetLabelSelector(labels.Selector, bool)            {}

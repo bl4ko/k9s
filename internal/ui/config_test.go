@@ -95,3 +95,24 @@ func TestRefreshStylesLogo(t *testing.T) {
 	cfg.RefreshStyles(s)
 	assert.Contains(t, s.Logo().Logo().GetText(false), "GLOBAL")
 }
+
+func TestBuiltinSkinFallbackAndOverride(t *testing.T) {
+	t.Setenv(config.K9sEnvConfigDir, t.TempDir())
+	require.NoError(t, config.InitLocs())
+
+	var cfg ui.Configurator
+	cfg.Config = mock.NewMockConfig(t)
+	cfg.Config.K9s.UI.Skin = "tokyonight-storm"
+	cfg.Styles = config.NewStyles()
+	s := newMockSynchronizer(cfg.Styles)
+
+	cfg.RefreshStyles(s)
+	assert.True(t, cfg.HasSkin())
+	assert.Equal(t, "#24283b", cfg.Styles.Body().BgColor.String())
+	assert.Equal(t, "#24283b", cfg.Styles.Table().BgColor.String())
+
+	override := []byte("k9s:\n  body:\n    bgColor: \"#112233\"\n")
+	require.NoError(t, os.WriteFile(config.SkinFileFromName("tokyonight-storm"), override, data.DefaultFileMod))
+	cfg.RefreshStyles(s)
+	assert.Equal(t, "#112233", cfg.Styles.Body().BgColor.String())
+}

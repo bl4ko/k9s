@@ -5,10 +5,13 @@ package config
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
+	"strings"
 
 	"github.com/bl4ko/k9s/internal/config/data"
 	"github.com/bl4ko/k9s/internal/config/json"
+	"github.com/bl4ko/k9s/skins"
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 	"go.yaml.in/yaml/v3"
@@ -277,7 +280,7 @@ func newStyle() Style {
 func newDialog() Dialog {
 	return Dialog{
 		FgColor:            colorCadetBlue,
-		BgColor:            colorBlack,
+		BgColor:            DefaultColor,
 		ButtonBgColor:      "darkslateblue",
 		ButtonFgColor:      colorBlack,
 		ButtonFocusBgColor: colorDodgerBlue,
@@ -290,7 +293,7 @@ func newDialog() Dialog {
 func newPrompt() Prompt {
 	return Prompt{
 		FgColor:      colorCadetBlue,
-		BgColor:      colorBlack,
+		BgColor:      DefaultColor,
 		SuggestColor: colorDodgerBlue,
 		Border: PromptBorder{
 			DefaultColor: "seagreen",
@@ -301,9 +304,9 @@ func newPrompt() Prompt {
 
 func newCharts() Charts {
 	return Charts{
-		BgColor:            colorBlack,
-		DialBgColor:        colorBlack,
-		ChartBgColor:       colorBlack,
+		BgColor:            DefaultColor,
+		DialBgColor:        DefaultColor,
+		ChartBgColor:       DefaultColor,
 		DefaultDialColors:  Colors{Color("palegreen"), Color("orangered")},
 		DefaultChartColors: Colors{Color("palegreen"), Color("orangered")},
 		ResourceColors: map[string]Colors{
@@ -339,7 +342,7 @@ func newFrame() Frame {
 func newHelp() Help {
 	return Help{
 		FgColor:      colorCadetBlue,
-		BgColor:      colorBlack,
+		BgColor:      DefaultColor,
 		SectionColor: colorGreen,
 		KeyColor:     colorDodgerBlue,
 		NumKeyColor:  colorFuchsia,
@@ -349,7 +352,7 @@ func newHelp() Help {
 func newBody() Body {
 	return Body{
 		FgColor:        colorCadetBlue,
-		BgColor:        colorBlack,
+		BgColor:        DefaultColor,
 		LogoColor:      colorOrange,
 		LogoColorMsg:   colorWhite,
 		LogoColorInfo:  colorGreen,
@@ -382,7 +385,7 @@ func newPicker() Picker {
 func newLog() Log {
 	return Log{
 		FgColor:   colorLightSkyBlue,
-		BgColor:   colorBlack,
+		BgColor:   DefaultColor,
 		Indicator: newLogIndicator(),
 	}
 }
@@ -390,7 +393,7 @@ func newLog() Log {
 func newLogIndicator() LogIndicator {
 	return LogIndicator{
 		FgColor:        colorDodgerBlue,
-		BgColor:        colorBlack,
+		BgColor:        DefaultColor,
 		ToggleOnColor:  "limegreen",
 		ToggleOffColor: "gray",
 	}
@@ -407,7 +410,7 @@ func newYaml() Yaml {
 func newTitle() Title {
 	return Title{
 		FgColor:        colorAqua,
-		BgColor:        colorBlack,
+		BgColor:        DefaultColor,
 		HighlightColor: colorFuchsia,
 		CounterColor:   "papayawhip",
 		FilterColor:    "seagreen",
@@ -427,7 +430,7 @@ func newInfo() Info {
 func newXray() Xray {
 	return Xray{
 		FgColor:         colorAqua,
-		BgColor:         colorBlack,
+		BgColor:         DefaultColor,
 		CursorColor:     colorDodgerBlue,
 		CursorTextColor: colorBlack,
 		GraphicColor:    colorCadetBlue,
@@ -437,7 +440,7 @@ func newXray() Xray {
 func newTable() Table {
 	return Table{
 		FgColor:       colorAqua,
-		BgColor:       colorBlack,
+		BgColor:       DefaultColor,
 		CursorFgColor: colorBlack,
 		CursorBgColor: colorAqua,
 		MarkColor:     "palegreen",
@@ -448,7 +451,7 @@ func newTable() Table {
 func newTableHeader() TableHeader {
 	return TableHeader{
 		FgColor:                 colorWhite,
-		BgColor:                 colorBlack,
+		BgColor:                 DefaultColor,
 		SorterColor:             colorAqua,
 		SelectedSortColumnColor: colorLightSkyBlue,
 	}
@@ -781,12 +784,38 @@ func (l *LogIndicator) Invert() {
 	l.ToggleOffColor = l.ToggleOffColor.InvertColor()
 }
 
+// BuiltinSkin returns the YAML bytes for an embedded skin by name.
+func BuiltinSkin(name string) ([]byte, bool) {
+	if name == "" || strings.ContainsAny(name, `/\`) {
+		return nil, false
+	}
+	bb, err := fs.ReadFile(skins.FS, name+".yaml")
+	if err != nil {
+		return nil, false
+	}
+	return bb, true
+}
+
+// HasBuiltinSkin reports whether an embedded skin with the given name exists.
+func HasBuiltinSkin(name string) bool {
+	if name == "" || strings.ContainsAny(name, `/\`) {
+		return false
+	}
+	_, err := fs.Stat(skins.FS, name+".yaml")
+	return err == nil
+}
+
 // Load K9s configuration from file.
 func (s *Styles) Load(path string, invert bool) error {
 	bb, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
+	return s.LoadBytes(bb, invert)
+}
+
+// LoadBytes loads K9s style configuration from YAML bytes.
+func (s *Styles) LoadBytes(bb []byte, invert bool) error {
 	if err := data.JSONValidator.Validate(json.SkinSchema, bb); err != nil {
 		return err
 	}

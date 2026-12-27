@@ -32,6 +32,12 @@ k9s:
   info:
     fgColor: *pink
     sectionColor: *foreground
+  help:
+    fgColor: *foreground
+    bgColor: *background
+    keyColor: *pink
+    numKeyColor: *purple
+    sectionColor: *green
   # Dialog styles.
   dialog:
     fgColor: *foreground
@@ -76,7 +82,7 @@ k9s:
   views:
     # Charts skins...
     charts:
-      bgColor: default
+      bgColor: *background
       defaultDialColors:
         - *purple
         - *red

@@ -176,8 +176,8 @@ func (s *SelectTable) ToggleMark() {
 	}
 
 	if cell := s.GetCell(s.GetSelectedRowIndex(), 0); cell != nil {
-		fg, bg := cellColors(cell)
-		s.SetSelectedStyle(tcell.StyleDefault.Foreground(bg).Background(fg).Attributes(tcell.AttrBold))
+		fg, _ := cellColors(cell)
+		s.SetSelectedStyle(tcell.StyleDefault.Foreground(s.selFgColor).Background(fg).Attributes(tcell.AttrBold))
 	}
 }
 
@@ -234,8 +234,8 @@ func (s *SelectTable) markRange(prev, curr int) {
 		if cell == nil {
 			break
 		}
-		fg, bg := cellColors(cell)
-		s.SetSelectedStyle(tcell.StyleDefault.Foreground(bg).Background(fg).Attributes(tcell.AttrBold))
+		fg, _ := cellColors(cell)
+		s.SetSelectedStyle(tcell.StyleDefault.Foreground(s.selFgColor).Background(fg).Attributes(tcell.AttrBold))
 	}
 }
 

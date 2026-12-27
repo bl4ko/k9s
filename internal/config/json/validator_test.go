@@ -20,7 +20,7 @@ func TestValidateSkinDir(t *testing.T) {
 	ee, err := os.ReadDir(skinDir)
 	require.NoError(t, err)
 	for _, e := range ee {
-		if e.IsDir() {
+		if e.IsDir() || e.Name() == "embed.go" {
 			continue
 		}
 		ext := filepath.Ext(e.Name())

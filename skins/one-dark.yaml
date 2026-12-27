@@ -35,7 +35,7 @@ k9s:
     numKeyColor: *blue
     sectionColor: *purple
   dialog:
-    fgColor: *black
+    fgColor: *foreground
     bgColor: *background
     buttonFgColor: *foreground
     buttonBgColor: *green
@@ -107,8 +107,3 @@ k9s:
         bgColor: *background
         toggleOnColor: *red
         toggleOffColor: *grey
-    help:
-      fgColor: *grey
-      bgColor: *background
-      indicator:
-        fgColor: *blue

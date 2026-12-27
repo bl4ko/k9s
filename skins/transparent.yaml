@@ -9,6 +9,8 @@ k9s:
     bgColor: default
   prompt:
     bgColor: default
+  help:
+    bgColor: default
   info:
     sectionColor: default
   dialog:

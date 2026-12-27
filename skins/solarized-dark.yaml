@@ -30,6 +30,12 @@ k9s:
   info:
     fgColor: *magenta
     sectionColor: *foreground
+  help:
+    fgColor: *foreground
+    bgColor: *background
+    keyColor: *magenta
+    numKeyColor: *blue
+    sectionColor: *green
   dialog:
     fgColor: *foreground
     bgColor: *background
@@ -67,7 +73,7 @@ k9s:
       filterColor: *magenta
   views:
     charts:
-      bgColor: default
+      bgColor: *background
       defaultDialColors:
         - *blue
         - *red
@@ -77,8 +83,8 @@ k9s:
     table:
       fgColor: *foreground
       bgColor: *background
-      cursorFgColor: *selection
-      cursorBgColor: *current_line
+      cursorFgColor: *background
+      cursorBgColor: *cyan
       header:
         fgColor: *foreground
         bgColor: *background

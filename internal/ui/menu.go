@@ -13,8 +13,8 @@ import (
 
 	"github.com/bl4ko/k9s/internal/config"
 	"github.com/bl4ko/k9s/internal/model"
-	"github.com/rivo/tview"
 	runewidth "github.com/mattn/go-runewidth"
+	"github.com/rivo/tview"
 )
 
 const (
@@ -50,7 +50,7 @@ func (m *Menu) StylesChanged(s *config.Styles) {
 	for row := range m.GetRowCount() {
 		for col := range m.GetColumnCount() {
 			if c := m.GetCell(row, col); c != nil {
-				c.BackgroundColor = s.BgColor()
+				c.SetBackgroundColor(s.BgColor())
 			}
 		}
 	}
