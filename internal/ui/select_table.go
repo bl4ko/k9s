@@ -116,14 +116,23 @@ func (s *SelectTable) updateSelection(broadcast bool) {
 	s.SelectRow(r, c, broadcast)
 }
 
+func cellColors(cell *tview.TableCell) (fg, bg tcell.Color) {
+	if cell.Style != tcell.StyleDefault {
+		fg, bg, _ = cell.Style.Decompose()
+		return fg, bg
+	}
+	return cell.Color, cell.BackgroundColor
+}
+
 func (s *SelectTable) selectionChanged(r, c int) {
 	if r < 0 {
 		return
 	}
 	if cell := s.GetCell(r, c); cell != nil {
+		fg, _ := cellColors(cell)
 		s.SetSelectedStyle(
 			tcell.StyleDefault.Foreground(s.selFgColor).
-				Background(cell.Color).Attributes(tcell.AttrBold))
+				Background(fg).Attributes(tcell.AttrBold))
 	}
 }
 
@@ -150,7 +159,8 @@ func (s *SelectTable) ToggleMark() {
 	}
 
 	if cell := s.GetCell(s.GetSelectedRowIndex(), 0); cell != nil {
-		s.SetSelectedStyle(tcell.StyleDefault.Foreground(cell.BackgroundColor).Background(cell.Color).Attributes(tcell.AttrBold))
+		fg, bg := cellColors(cell)
+		s.SetSelectedStyle(tcell.StyleDefault.Foreground(bg).Background(fg).Attributes(tcell.AttrBold))
 	}
 }
 
@@ -207,7 +217,8 @@ func (s *SelectTable) markRange(prev, curr int) {
 		if cell == nil {
 			break
 		}
-		s.SetSelectedStyle(tcell.StyleDefault.Foreground(cell.BackgroundColor).Background(cell.Color).Attributes(tcell.AttrBold))
+		fg, bg := cellColors(cell)
+		s.SetSelectedStyle(tcell.StyleDefault.Foreground(bg).Background(fg).Attributes(tcell.AttrBold))
 	}
 }
 

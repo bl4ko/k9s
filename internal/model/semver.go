@@ -9,7 +9,7 @@ import (
 	"strconv"
 )
 
-var versionRX = regexp.MustCompile(`\Av(\d+)\.(\d+)\.(\d+)\z`)
+var versionRX = regexp.MustCompile(`\Av(\d+)\.(\d+)\.(\d+)(?:[-+].*)?\z`)
 
 // SemVer represents a semantic version.
 type SemVer struct {
