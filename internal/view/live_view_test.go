@@ -141,3 +141,36 @@ func TestLiveViewHalfPageScroll(t *testing.T) {
 	row, _ = v.text.GetScrollOffset()
 	assert.Equal(t, 0, row)
 }
+
+func TestDescribeColonlessTopSections(t *testing.T) {
+	styles := config.NewStyles()
+	lines := []string{
+		"Name:         arc-delphi-jobs",
+		"Status:       Active",
+		"",
+		"Resource Quotas",
+		"  Name:       arc-runners-quota",
+		"",
+		"Resource Limits",
+		"  Type        Resource  Min",
+		"  ----        --------  ---",
+		"  Container   memory    -",
+		"",
+		"Data",
+		"====",
+		"config.yaml:",
+		"----",
+		"key: val",
+	}
+
+	formatted, sections := colorizeDescribe(styles, lines, nil)
+	assert.Equal(t, []string{"section_0", "section_1", "section_2", "section_3"}, sections)
+	assert.Contains(t, formatted, `["section_0"]`+"["+styles.Frame().Title.FgColor.String()+"::b]Resource Quotas"+`[""]`)
+	assert.Contains(t, formatted, `["section_1"]`+"["+styles.Frame().Title.FgColor.String()+"::b]Resource Limits"+`[""]`)
+	assert.Contains(t, formatted, `["section_2"]`+"["+styles.Frame().Title.FgColor.String()+"::b]Data"+`[""]`)
+
+	v := NewLiveView(NewApp(mock.NewMockConfig(t)), describeAction, nil)
+	require.NoError(t, v.Init(context.Background()))
+	v.text.SetText(formatted)
+	assert.Equal(t, strings.Join(lines, "\n"), sanitizeEsc(v.text.GetText(true)))
+}

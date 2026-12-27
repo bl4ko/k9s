@@ -72,9 +72,10 @@ func colorizeDescribe(styles *config.Styles, lines []string, matches fuzzy.Match
 			line = tview.Escape(line)
 		}
 		nextIndented := i+1 < len(lines) && len(lines[i+1]) > 0 && isYAMLWhitespace(lines[i+1][0])
-		nextIsRule := i+1 < len(lines) && isDashRule(lines[i+1])
+		nextIsDash := i+1 < len(lines) && isDashRule(lines[i+1])
+		nextIsEq := i+1 < len(lines) && isEqRule(lines[i+1])
 
-		if sec := writeDescribeLine(&out, line, nextIndented, nextIsRule, len(sections), pal); sec != "" {
+		if sec := writeDescribeLine(&out, line, nextIndented, nextIsDash, nextIsEq, len(sections), pal); sec != "" {
 			sections = append(sections, sec)
 		}
 	}
@@ -82,7 +83,7 @@ func colorizeDescribe(styles *config.Styles, lines []string, matches fuzzy.Match
 	return out.String(), sections
 }
 
-func writeDescribeLine(out *strings.Builder, line string, nextIndented, nextIsRule bool, secIdx int, pal describePalette) string {
+func writeDescribeLine(out *strings.Builder, line string, nextIndented, nextIsDash, nextIsEq bool, secIdx int, pal describePalette) string {
 	if line == "" {
 		return ""
 	}
@@ -96,12 +97,8 @@ func writeDescribeLine(out *strings.Builder, line string, nextIndented, nextIsRu
 		writeRegionHighlighted(out, s, pal.match, style)
 	}
 
-	if isDashRule(line) {
+	if isDashRule(line) || isEqRule(line) {
 		writeSeg(line, pal.muted)
-		return ""
-	}
-	if nextIsRule {
-		writeSeg(line, pal.header)
 		return ""
 	}
 
@@ -110,6 +107,11 @@ func writeDescribeLine(out *strings.Builder, line string, nextIndented, nextIsRu
 		leadEnd++
 	}
 	trimmed := line[leadEnd:]
+
+	if nextIsDash && !strings.HasSuffix(strings.TrimSpace(trimmed), ":") {
+		writeSeg(line, pal.header)
+		return ""
+	}
 
 	if colonRel := strings.IndexByte(trimmed, ':'); colonRel > 0 && isYAMLKey(trimmed[:colonRel]) {
 		after := trimmed[colonRel+1:]
@@ -145,6 +147,19 @@ func writeDescribeLine(out *strings.Builder, line string, nextIndented, nextIsRu
 			}
 			return secID
 		}
+	}
+
+	if leadEnd == 0 && (nextIndented || nextIsEq) && isYAMLKey(trimmed) {
+		var secID string
+		if !hasRegion {
+			secID = "section_" + strconv.Itoa(secIdx)
+			out.WriteString(`["` + secID + `"]`)
+		}
+		writeSeg(trimmed, pal.section)
+		if secID != "" {
+			out.WriteString(`[""]`)
+		}
+		return secID
 	}
 
 	out.WriteString(line[:leadEnd])
@@ -319,17 +334,25 @@ func stripRegionMarkers(s string) string {
 }
 
 func isDashRule(line string) bool {
-	dashes := 0
+	return isCharRule(line, '-')
+}
+
+func isEqRule(line string) bool {
+	return isCharRule(line, '=')
+}
+
+func isCharRule(line string, ch byte) bool {
+	count := 0
 	for i := range len(line) {
 		switch line[i] {
-		case '-':
-			dashes++
+		case ch:
+			count++
 		case ' ', '\t':
 		default:
 			return false
 		}
 	}
-	return dashes >= 3
+	return count >= 3
 }
 
 func isCountSummary(after string) bool {
