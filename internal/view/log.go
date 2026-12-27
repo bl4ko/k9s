@@ -55,7 +55,7 @@ var _ model.Component = (*Log)(nil)
 // NewLog returns a new viewer.
 func NewLog(gvr *client.GVR, opts *dao.LogOptions) *Log {
 	return &Log{
-		Flex:  tview.NewFlex(),
+		Flex:  ui.NewBoxedFlex(),
 		model: model.NewLog(gvr, opts, defaultFlushTimeout),
 	}
 }
@@ -72,7 +72,7 @@ func (l *Log) Init(ctx context.Context) (err error) {
 	l.model.Configure(l.app.Config.K9s.Logger)
 
 	l.SetBorder(false)
-	l.SetDrawFunc(l.drawFrame)
+	l.SetDrawFunc(ui.TopRuleDrawFunc(l.Box, 0, func() bool { return !l.indicator.FullScreen() }))
 	l.SetDirection(tview.FlexRow)
 
 	l.indicator = NewLogIndicator(l.app.Config, l.app.Styles, l.isContainerLogView())
@@ -183,6 +183,7 @@ func (l *Log) BufferActive(state bool, k model.BufferKind) {
 // StylesChanged reports skin changes.
 func (l *Log) StylesChanged(s *config.Styles) {
 	l.SetBackgroundColor(s.Views().Log.BgColor.Color())
+	l.SetTitleColor(s.FgColor())
 	l.SetBorderColor(s.Frame().Border.FgColor.Color())
 	l.logs.SetTextColor(s.Views().Log.FgColor.Color())
 	l.logs.SetBackgroundColor(s.Views().Log.BgColor.Color())
@@ -493,43 +494,6 @@ func (l *Log) toggleFullScreenCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 func (l *Log) toggleFullScreen() {
 	l.SetFullScreen(l.indicator.FullScreen())
-}
-
-func (l *Log) drawFrame(screen tcell.Screen, x, y, width, height int) (int, int, int, int) {
-	if l.indicator.FullScreen() || width <= 0 || height < 2 {
-		return x, y, width, height
-	}
-
-	horizontal := tview.Borders.Horizontal
-	if l.HasFocus() {
-		horizontal = tview.Borders.HorizontalFocus
-	}
-	borderStyle := tcell.StyleDefault.
-		Foreground(l.GetBorderColor()).
-		Background(l.GetBackgroundColor()).
-		Attributes(l.GetBorderAttributes())
-
-	for col := x; col < x+width; col++ {
-		screen.SetContent(col, y, horizontal, nil, borderStyle)
-		if height >= 3 {
-			screen.SetContent(col, y+height-1, horizontal, nil, borderStyle)
-		}
-	}
-
-	if title := l.GetTitle(); title != "" && width >= 4 {
-		printed, _ := tview.Print(screen, title, x+1, y, width-2, tview.AlignCenter, l.app.Styles.FgColor())
-		if len(title)-printed > 0 && printed > 0 {
-			xEllipsis := x + width - 2
-			_, _, style, _ := screen.GetContent(xEllipsis, y)
-			fg, _, _ := style.Decompose()
-			tview.Print(screen, string(tview.SemigraphicsHorizontalEllipsis), xEllipsis, y, 1, tview.AlignLeft, fg)
-		}
-	}
-
-	if height < 3 {
-		return x, y + 1, width, height - 1
-	}
-	return x, y + 1, width, height - 2
 }
 
 func (l *Log) isContainerLogView() bool {

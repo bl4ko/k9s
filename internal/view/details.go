@@ -44,7 +44,7 @@ type Details struct {
 // NewDetails returns a details viewer.
 func NewDetails(app *App, title, subject, contentType string, searchable bool) *Details {
 	d := Details{
-		Flex:        tview.NewFlex(),
+		Flex:        ui.NewBoxedFlex(),
 		text:        tview.NewTextView(),
 		app:         app,
 		title:       title,
@@ -66,14 +66,12 @@ func (*Details) SetLabelSelector(labels.Selector, bool) {}
 
 // Init initializes the viewer.
 func (d *Details) Init(_ context.Context) error {
-	if d.title != "" {
-		d.SetBorder(true)
-	}
+	d.SetBorder(false)
+	d.SetDrawFunc(ui.TopRuleDrawFunc(d.Box, 1, func() bool { return !d.fullScreen && d.title != "" }))
 	d.text.SetScrollable(true).SetWrap(true).SetRegions(true)
 	d.text.SetDynamicColors(true)
 	d.SetTitleColor(tcell.ColorAqua)
 	d.SetInputCapture(d.keyboard)
-	d.SetBorderPadding(0, 0, 1, 1)
 	d.updateTitle()
 
 	d.app.Styles.AddListener(d)
@@ -111,7 +109,7 @@ func (d *Details) TextFiltered(lines []string, matches fuzzy.Matches) {
 	d.currentRegion, d.maxRegions = 0, len(matches)
 	ll := linesWithRegions(lines, matches)
 
-	d.text.SetText(colorizeYAML(d.app.Styles.Views().Yaml, strings.Join(ll, "\n")))
+	d.text.SetText(colorizeYAMLWithHighlight(d.app.Styles.Views().Yaml, d.app.Styles.Frame().Status.HighlightColor, strings.Join(ll, "\n")))
 	d.text.Highlight()
 	if len(matches) > 0 {
 		d.text.Highlight("search_0")
@@ -120,7 +118,10 @@ func (d *Details) TextFiltered(lines []string, matches fuzzy.Matches) {
 }
 
 // BufferChanged indicates the buffer was changed.
-func (*Details) BufferChanged(_, _ string) {}
+func (d *Details) BufferChanged(text, _ string) {
+	d.model.Filter(text)
+	d.updateTitle()
+}
 
 // BufferCompleted indicates input was accepted.
 func (d *Details) BufferCompleted(text, _ string) {
@@ -162,7 +163,9 @@ func (d *Details) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 // StylesChanged notifies the skin changed.
 func (d *Details) StylesChanged(s *config.Styles) {
 	d.SetBackgroundColor(s.BgColor())
+	d.text.SetBackgroundColor(s.BgColor())
 	d.text.SetTextColor(s.FgColor())
+	d.SetTitleColor(s.FgColor())
 	d.SetBorderColor(s.Frame().Border.FocusColor.Color())
 	d.TextChanged(d.model.Peek())
 }
@@ -210,7 +213,7 @@ func (*Details) ExtraHints() map[string]string {
 }
 
 func (d *Details) nextCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if d.cmdBuff.Empty() {
+	if d.cmdBuff.Empty() || d.maxRegions == 0 {
 		return evt
 	}
 
@@ -238,16 +241,10 @@ func (d *Details) toggleFullScreenCmd(evt *tcell.EventKey) *tcell.EventKey {
 func (d *Details) setFullScreen(isFullScreen bool) {
 	d.fullScreen = isFullScreen
 	d.SetFullScreen(isFullScreen)
-	d.SetBorder(!isFullScreen)
-	if isFullScreen {
-		d.SetBorderPadding(0, 0, 0, 0)
-	} else {
-		d.SetBorderPadding(0, 0, 1, 1)
-	}
 }
 
 func (d *Details) prevCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if d.cmdBuff.Empty() {
+	if d.cmdBuff.Empty() || d.maxRegions == 0 {
 		return evt
 	}
 

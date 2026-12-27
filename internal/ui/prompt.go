@@ -79,11 +79,11 @@ type PromptModel interface {
 type Prompt struct {
 	*tview.TextView
 
-	app     *App
-	noIcons bool
-	icon    rune
-	prefix  rune
-	styles  *config.Styles
+	app         *App
+	noIcons     bool
+	icon        rune
+	prefix      rune
+	styles      *config.Styles
 	model       PromptModel
 	spacer      int
 	cursorIndex int
@@ -106,8 +106,8 @@ func NewPrompt(app *App, noIcons bool, styles *config.Styles) *Prompt {
 	p.SetWordWrap(true)
 	p.SetWrap(true)
 	p.SetDynamicColors(true)
-	p.SetBorder(true)
-	p.SetBorderPadding(0, 0, 1, 1)
+	p.SetBorder(false)
+	p.SetDrawFunc(TopRuleDrawFunc(p.Box, 1, func() bool { return p.InCmdMode() }))
 	styles.AddListener(&p)
 	p.SetInputCapture(p.keyboard)
 
@@ -280,7 +280,6 @@ func (p *Prompt) SuggestionChanged(text, suggestion string) {
 func (p *Prompt) BufferActive(activate bool, kind model.BufferKind) {
 	if activate {
 		p.ShowCursor(true)
-		p.SetBorder(true)
 		p.SetTextColor(p.styles.FgColor())
 		p.SetBorderColor(p.colorFor(kind))
 		p.icon, p.prefix = p.prefixesFor(kind)
@@ -289,7 +288,6 @@ func (p *Prompt) BufferActive(activate bool, kind model.BufferKind) {
 	}
 
 	p.ShowCursor(false)
-	p.SetBorder(false)
 	p.SetBackgroundColor(p.styles.BgColor())
 	p.Clear()
 }

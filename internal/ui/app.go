@@ -109,7 +109,7 @@ func (a *App) BufferActive(state bool, _ model.BufferKind) {
 	}
 
 	if state && flex.ItemAt(1) != a.Prompt() {
-		flex.AddItemAtIndex(1, a.Prompt(), 3, 1, false)
+		flex.AddItemAtIndex(1, a.Prompt(), 2, 1, false)
 	} else if !state && flex.ItemAt(1) == a.Prompt() {
 		flex.RemoveItemAtIndex(1)
 		a.SetFocus(flex)

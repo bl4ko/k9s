@@ -25,6 +25,7 @@ import (
 const (
 	liveViewTitleFmt = "[fg:bg:b] %s([hilite:bg:b]%s[fg:bg:-])[fg:bg:-] "
 	yamlAction       = "YAML"
+	describeAction   = "Describe"
 )
 
 // LiveView represents a live text viewer.
@@ -38,8 +39,11 @@ type LiveView struct {
 	app                       *App
 	cmdBuff                   *model.FishBuff
 	currentRegion, maxRegions int
+	sections                  []string
+	currentSection            int
 	cancel                    context.CancelFunc
 	fullScreen                bool
+	wrap                      bool
 	managedField              bool
 	autoRefresh               bool
 }
@@ -47,16 +51,18 @@ type LiveView struct {
 // NewLiveView returns a live viewer.
 func NewLiveView(app *App, title string, m model.ResourceViewer) *LiveView {
 	v := LiveView{
-		Flex:          tview.NewFlex(),
-		text:          tview.NewTextView(),
-		app:           app,
-		title:         title,
-		actions:       ui.NewKeyActions(),
-		currentRegion: 0,
-		maxRegions:    0,
-		cmdBuff:       model.NewFishBuff('/', model.FilterBuffer),
-		model:         m,
-		autoRefresh:   app.Config.K9s.LiveViewAutoRefresh,
+		Flex:           ui.NewBoxedFlex(),
+		text:           tview.NewTextView(),
+		app:            app,
+		title:          title,
+		actions:        ui.NewKeyActions(),
+		currentRegion:  0,
+		maxRegions:     0,
+		currentSection: -1,
+		cmdBuff:        model.NewFishBuff('/', model.FilterBuffer),
+		model:          m,
+		wrap:           true,
+		autoRefresh:    app.Config.K9s.LiveViewAutoRefresh,
 	}
 	v.AddItem(v.text, 0, 1, true)
 
@@ -69,14 +75,12 @@ func (*LiveView) SetLabelSelector(labels.Selector, bool) {}
 
 // Init initializes the viewer.
 func (v *LiveView) Init(_ context.Context) error {
-	if v.title != "" {
-		v.SetBorder(true)
-	}
-	v.text.SetScrollable(true).SetWrap(true).SetRegions(true)
+	v.SetBorder(false)
+	v.SetDrawFunc(ui.TopRuleDrawFunc(v.Box, 1, func() bool { return !v.fullScreen && v.title != "" }))
+	v.text.SetScrollable(true).SetWrap(v.wrap).SetRegions(true)
 	v.text.SetDynamicColors(true)
 	v.SetTitleColor(tcell.ColorAqua)
 	v.SetInputCapture(v.keyboard)
-	v.SetBorderPadding(0, 0, 1, 1)
 	v.updateTitle()
 
 	v.app.Styles.AddListener(v)
@@ -109,14 +113,26 @@ func (v *LiveView) ResourceFailed(err error) {
 func (v *LiveView) ResourceChanged(lines []string, matches fuzzy.Matches) {
 	v.app.QueueUpdateDraw(func() {
 		v.text.SetTextAlign(tview.AlignLeft)
-		v.currentRegion, v.maxRegions = 0, len(matches)
+		v.maxRegions = len(matches)
+		if v.maxRegions == 0 || v.currentRegion >= v.maxRegions {
+			v.currentRegion = 0
+		}
 
 		if v.text.GetText(true) == "" {
 			v.text.ScrollToBeginning()
 		}
 
-		lines = linesWithRegions(lines, matches)
-		v.text.SetText(colorizeYAML(v.app.Styles.Views().Yaml, strings.Join(lines, "\n")))
+		if v.title == describeAction {
+			formatted, sections := colorizeDescribe(v.app.Styles, lines, matches)
+			v.sections = sections
+			if v.currentSection >= len(sections) {
+				v.currentSection = -1
+			}
+			v.text.SetText(formatted)
+		} else {
+			lines = linesWithRegions(lines, matches)
+			v.text.SetText(colorizeYAMLWithHighlight(v.app.Styles.Views().Yaml, v.app.Styles.Frame().Status.HighlightColor, strings.Join(lines, "\n")))
+		}
 		v.text.Highlight()
 		if v.currentRegion < v.maxRegions {
 			v.text.Highlight("search_" + strconv.Itoa(v.currentRegion))
@@ -127,11 +143,21 @@ func (v *LiveView) ResourceChanged(lines []string, matches fuzzy.Matches) {
 }
 
 // BufferChanged indicates the buffer was changed.
-func (*LiveView) BufferChanged(_, _ string) {}
+func (v *LiveView) BufferChanged(text, _ string) {
+	v.currentRegion = 0
+	if v.model != nil {
+		v.model.Filter(text)
+	}
+	v.updateTitle()
+}
 
 // BufferCompleted indicates input was accepted.
 func (v *LiveView) BufferCompleted(text, _ string) {
-	v.model.Filter(text)
+	v.currentRegion = 0
+	if v.model != nil {
+		v.model.Filter(text)
+	}
+	v.updateTitle()
 }
 
 // BufferActive indicates the buff activity changed.
@@ -146,12 +172,18 @@ func (v *LiveView) bindKeys() {
 		ui.KeyQ:         ui.NewKeyAction("Back", v.resetCmd, false),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(v.app.Flash(), v.text), true),
 		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", v.toggleFullScreenCmd, true),
+		ui.KeyW:         ui.NewKeyAction("Toggle Wrap", v.toggleWrapCmd, true),
 		ui.KeyR:         ui.NewKeyAction("Toggle Auto-Refresh", v.toggleRefreshCmd, true),
 		ui.KeyN:         ui.NewKeyAction("Next Match", v.nextCmd, true),
 		ui.KeyShiftN:    ui.NewKeyAction("Prev Match", v.prevCmd, true),
 		ui.KeySlash:     ui.NewSharedKeyAction("Filter Mode", v.activateCmd, false),
 		tcell.KeyDelete: ui.NewSharedKeyAction("Erase", v.eraseCmd, false),
 	})
+
+	if v.title == describeAction {
+		v.actions.Add(tcell.KeyTab, ui.NewKeyAction("Next Section", v.nextSectionCmd, true))
+		v.actions.Add(tcell.KeyBacktab, ui.NewKeyAction("Prev Section", v.prevSectionCmd, true))
+	}
 
 	if !v.app.Config.IsReadOnly() {
 		v.actions.Add(ui.KeyE, ui.NewKeyAction("Edit", v.editCmd, true))
@@ -214,7 +246,9 @@ func (v *LiveView) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 // StylesChanged notifies the skin changed.
 func (v *LiveView) StylesChanged(s *config.Styles) {
 	v.SetBackgroundColor(s.BgColor())
+	v.text.SetBackgroundColor(s.BgColor())
 	v.text.SetTextColor(s.FgColor())
+	v.SetTitleColor(s.FgColor())
 	v.SetBorderColor(s.Frame().Border.FocusColor.Color())
 }
 
@@ -287,19 +321,50 @@ func (v *LiveView) toggleFullScreenCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
+func (v *LiveView) toggleWrapCmd(evt *tcell.EventKey) *tcell.EventKey {
+	if v.app.InCmdMode() {
+		return evt
+	}
+	v.wrap = !v.wrap
+	v.text.SetWrap(v.wrap)
+	if v.wrap {
+		v.app.Flash().Info("Word wrap enabled")
+	} else {
+		v.app.Flash().Info("Word wrap disabled")
+	}
+	return nil
+}
+
+func (v *LiveView) nextSectionCmd(evt *tcell.EventKey) *tcell.EventKey {
+	if v.app.InCmdMode() || len(v.sections) == 0 {
+		return evt
+	}
+	v.currentSection = (v.currentSection + 1) % len(v.sections)
+	v.text.Highlight(v.sections[v.currentSection])
+	v.text.ScrollToHighlight()
+	return nil
+}
+
+func (v *LiveView) prevSectionCmd(evt *tcell.EventKey) *tcell.EventKey {
+	if v.app.InCmdMode() || len(v.sections) == 0 {
+		return evt
+	}
+	v.currentSection--
+	if v.currentSection < 0 {
+		v.currentSection = len(v.sections) - 1
+	}
+	v.text.Highlight(v.sections[v.currentSection])
+	v.text.ScrollToHighlight()
+	return nil
+}
+
 func (v *LiveView) setFullScreen(isFullScreen bool) {
 	v.fullScreen = isFullScreen
 	v.SetFullScreen(isFullScreen)
-	v.SetBorder(!isFullScreen)
-	if isFullScreen {
-		v.SetBorderPadding(0, 0, 0, 0)
-	} else {
-		v.SetBorderPadding(0, 0, 1, 1)
-	}
 }
 
 func (v *LiveView) nextCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if v.cmdBuff.Empty() {
+	if v.cmdBuff.Empty() || v.maxRegions == 0 {
 		return evt
 	}
 
@@ -315,7 +380,7 @@ func (v *LiveView) nextCmd(evt *tcell.EventKey) *tcell.EventKey {
 }
 
 func (v *LiveView) prevCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if v.cmdBuff.Empty() {
+	if v.cmdBuff.Empty() || v.maxRegions == 0 {
 		return evt
 	}
 

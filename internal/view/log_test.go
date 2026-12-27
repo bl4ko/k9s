@@ -163,7 +163,7 @@ func TestLogRenderHasNoSideBorders(t *testing.T) {
 	assertNoVerticalBorders(t, sc, topY, topY+viewH, width)
 	assert.Equal(t, line1, strings.TrimRight(screenRow(sc, topY+2, width), " "))
 	assert.Equal(t, line2, strings.TrimRight(screenRow(sc, topY+3, width), " "))
-	assert.Equal(t, strings.Repeat(string(tview.Borders.HorizontalFocus), width), screenRow(sc, topY+viewH-1, width))
+	assert.Empty(t, strings.TrimSpace(screenRow(sc, topY+viewH-1, width)))
 
 	v.SendKeys(ui.KeyF)
 	sc.Clear()

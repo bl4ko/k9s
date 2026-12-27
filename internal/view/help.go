@@ -56,8 +56,8 @@ func (h *Help) Init(ctx context.Context) error {
 	}
 	h.SetSelectable(false, false)
 	h.resetTitle()
-	h.SetBorder(true)
-	h.SetBorderPadding(0, 0, 1, 1)
+	h.SetBorder(false)
+	h.SetDrawFunc(ui.TopRuleDrawFunc(h.Box, 1, nil))
 	h.bindKeys()
 	h.build()
 	h.app.Styles.AddListener(h)
@@ -75,6 +75,8 @@ func (*Help) InCmdMode() bool {
 func (h *Help) StylesChanged(s *config.Styles) {
 	h.styles = s
 	h.SetBackgroundColor(s.BgColor())
+	h.SetTitleColor(s.FgColor())
+	h.SetBorderColor(s.Frame().Border.FocusColor.Color())
 	h.updateStyle()
 }
 

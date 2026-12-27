@@ -90,7 +90,9 @@ func (d *Describe) fireResourceFailed(err error) {
 }
 
 // ClearFilter clear out the filter.
-func (*Describe) ClearFilter() {
+func (d *Describe) ClearFilter() {
+	d.query = ""
+	d.filterChanged(d.lines)
 }
 
 // Peek returns current model state.

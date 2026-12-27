@@ -64,7 +64,10 @@ func NewExpBackOff(ctx context.Context, start, maxVal time.Duration) *internal.E
 func rxFilter(q string, lines []string) fuzzy.Matches {
 	rx, err := regexp.Compile(`(?i)` + q)
 	if err != nil {
-		return nil
+		rx, err = regexp.Compile(`(?i)` + regexp.QuoteMeta(q))
+		if err != nil {
+			return nil
+		}
 	}
 
 	matches := make(fuzzy.Matches, 0, len(lines))

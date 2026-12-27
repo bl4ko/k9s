@@ -139,6 +139,7 @@ func (v *Values) fireResourceFailed(err error) {
 // ClearFilter clear out the filter.
 func (v *Values) ClearFilter() {
 	v.query = ""
+	v.filterChanged(v.lines)
 }
 
 // Peek returns the current model data.

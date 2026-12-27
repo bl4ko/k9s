@@ -299,9 +299,9 @@ func (t *Table) SetContext(ctx context.Context) {
 // Init initializes the component.
 func (t *Table) Init(ctx context.Context) {
 	t.SetFixed(1, 0)
-	t.SetBorder(true)
+	t.SetBorder(false)
 	t.SetBorderAttributes(tcell.AttrBold)
-	t.SetBorderPadding(0, 0, 1, 1)
+	t.SetDrawFunc(TopRuleDrawFunc(t.Box, 1, nil))
 	t.SetSelectable(true, false)
 	t.SetSelectionChangedFunc(t.selectionChanged)
 	t.SetBackgroundColor(tcell.ColorDefault)

@@ -99,6 +99,7 @@ func (y *YAML) fireResourceFailed(err error) {
 // ClearFilter clear out the filter.
 func (y *YAML) ClearFilter() {
 	y.query = ""
+	y.filterChanged(y.lines)
 }
 
 // Peek returns the current model data.

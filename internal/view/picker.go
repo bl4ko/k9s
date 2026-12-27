@@ -44,7 +44,9 @@ func (p *Picker) Init(ctx context.Context) error {
 	pickerView := app.Styles.Views().Picker
 	p.actions.Add(tcell.KeyEscape, ui.NewKeyAction("Back", app.PrevCmd, true))
 
-	p.SetBorder(true)
+	p.SetBorder(false)
+	p.SetDrawFunc(ui.TopRuleDrawFunc(p.Box, 1, nil))
+	p.SetBorderColor(app.Styles.Frame().Border.FocusColor.Color())
 	p.SetMainTextColor(pickerView.MainColor.Color())
 	p.ShowSecondaryText(false)
 	p.SetShortcutColor(pickerView.ShortcutColor.Color())

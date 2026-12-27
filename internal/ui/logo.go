@@ -44,7 +44,7 @@ type Logo struct {
 // NewLogo returns a new logo.
 func NewLogo(styles *config.Styles) *Logo {
 	l := Logo{
-		Flex:   tview.NewFlex(),
+		Flex:   NewBoxedFlex(),
 		logo:   logo(),
 		status: status(),
 		lines:  slices.Clone(LogoSmall),

@@ -14,6 +14,10 @@ import (
 var searchRX = regexp.MustCompile(`<<<("search_\d+")>>>(.+)<<<"">>>`)
 
 func colorizeYAML(style config.Yaml, raw string) string {
+	return colorizeYAMLWithHighlight(style, "", raw)
+}
+
+func colorizeYAMLWithHighlight(style config.Yaml, matchColor config.Color, raw string) string {
 	escaped := raw
 	if strings.IndexByte(raw, '[') >= 0 {
 		escaped = tview.Escape(raw)
@@ -23,6 +27,10 @@ func colorizeYAML(style config.Yaml, raw string) string {
 	colonSep := "[" + style.ColonColor.String() + "::-]: "
 	colonEnd := "[" + style.ColonColor.String() + "::-]:"
 	valPrefix := "[" + style.ValueColor.String() + "::]"
+	matchPrefix := ""
+	if matchColor != "" {
+		matchPrefix = "[" + matchColor.String() + "::bu]"
+	}
 
 	var out strings.Builder
 	out.Grow(len(escaped) + len(escaped)/2)
@@ -43,7 +51,7 @@ func colorizeYAML(style config.Yaml, raw string) string {
 			line = rest[:nl]
 		}
 
-		writeColorizedYAMLLine(&out, line, keyPrefix, colonSep, colonEnd, valPrefix)
+		writeColorizedYAMLLine(&out, line, keyPrefix, colonSep, colonEnd, valPrefix, matchPrefix)
 
 		if nl < 0 {
 			break
@@ -54,14 +62,14 @@ func colorizeYAML(style config.Yaml, raw string) string {
 	return out.String()
 }
 
-func writeColorizedYAMLLine(out *strings.Builder, l, keyPrefix, colonSep, colonEnd, valPrefix string) {
+func writeColorizedYAMLLine(out *strings.Builder, l, keyPrefix, colonSep, colonEnd, valPrefix, matchPrefix string) {
 	hasRegion := strings.Contains(l, "<<<") && searchRX.MatchString(l)
-	writeText := func(s string) {
+	writeText := func(s, restore string) {
 		if !hasRegion {
 			out.WriteString(s)
 			return
 		}
-		writeRegionEnabled(out, s)
+		writeRegionHighlighted(out, s, matchPrefix, restore)
 	}
 
 	leadEnd := 0
@@ -78,16 +86,16 @@ func writeColorizedYAMLLine(out *strings.Builder, l, keyPrefix, colonSep, colonE
 			if len(after) >= 2 && isYAMLWhitespace(after[0]) {
 				out.WriteString(l[:leadEnd])
 				out.WriteString(keyPrefix)
-				writeText(l[leadEnd:colon])
+				writeText(l[leadEnd:colon], keyPrefix)
 				out.WriteString(colonSep)
 				out.WriteString(valPrefix)
-				writeText(after[1:])
+				writeText(after[1:], valPrefix)
 				return
 			}
 			if allYAMLWhitespace(after) {
 				out.WriteString(l[:leadEnd])
 				out.WriteString(keyPrefix)
-				writeText(l[leadEnd:colon])
+				writeText(l[leadEnd:colon], keyPrefix)
 				out.WriteString(colonEnd)
 				return
 			}
@@ -95,20 +103,27 @@ func writeColorizedYAMLLine(out *strings.Builder, l, keyPrefix, colonSep, colonE
 	}
 
 	out.WriteString(valPrefix)
-	writeText(l)
+	writeText(l, valPrefix)
 }
 
-func writeRegionEnabled(out *strings.Builder, s string) {
+func writeRegionHighlighted(out *strings.Builder, s, matchPrefix, restore string) {
 	for i := 0; i < len(s); {
-		if i+2 < len(s) {
-			if s[i] == '<' && s[i+1] == '<' && s[i+2] == '<' {
+		if i+2 < len(s) && s[i] == '<' && s[i+1] == '<' && s[i+2] == '<' {
+			end := strings.Index(s[i+3:], ">>>")
+			if end >= 0 {
+				tag := s[i+3 : i+3+end]
 				out.WriteByte('[')
-				i += 3
-				continue
-			}
-			if s[i] == '>' && s[i+1] == '>' && s[i+2] == '>' {
+				out.WriteString(tag)
 				out.WriteByte(']')
-				i += 3
+				if matchPrefix != "" {
+					if tag == `""` {
+						out.WriteString("[-::-]")
+						out.WriteString(restore)
+					} else {
+						out.WriteString(matchPrefix)
+					}
+				}
+				i += 3 + end + 3
 				continue
 			}
 		}

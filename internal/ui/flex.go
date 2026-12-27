@@ -23,7 +23,7 @@ type Flex struct {
 }
 
 func NewFlex() *Flex {
-	return &Flex{Flex: tview.NewFlex()}
+	return &Flex{Flex: NewBoxedFlex()}
 }
 
 func (f *Flex) SetDirection(direction int) *Flex {
