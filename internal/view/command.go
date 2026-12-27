@@ -21,10 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 )
 
-const (
-	podCmd = "v1/pods"
-	ctxCmd = "ctx"
-)
+const podCmd = "v1/pods"
 
 var (
 	customViewers MetaViewers
@@ -199,30 +196,31 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 	return c.exec(p, gvr, co, clearStack, pushCmd)
 }
 
-func (c *Command) defaultCmd(isRoot bool) error {
+func (c *Command) defaultCmd() error {
 	if c.app.Conn() == nil || !c.app.Conn().ConnectionOK() {
 		return c.run(cmd.NewInterpreter("context"), "", true, true)
 	}
 
-	defCmd := podCmd
-	if isRoot {
-		defCmd = ctxCmd
-	}
-	p := cmd.NewInterpreter(c.app.Config.ActiveView())
-	if p.IsBlank() {
-		return c.run(p.Reset(defCmd, ""), "", true, true)
-	}
-
+	p := c.startupCommand()
 	if err := c.run(p, "", true, true); err != nil {
 		slog.Error("Command exec failed. Using default command",
 			slogs.Command, p.GetLine(),
 			slogs.Error, err,
 		)
-		p = p.Reset(defCmd, "")
+		p = p.Reset(podCmd, "")
 		return c.run(p, "", true, true)
 	}
 
 	return nil
+}
+
+func (c *Command) startupCommand() *cmd.Interpreter {
+	explicitCtx := c.app.Config.HasManualCommand() || cmd.NewInterpreter(c.app.Config.K9s.DefaultView).IsContextCmd()
+	p := cmd.NewInterpreter(c.app.Config.ActiveView())
+	if p.IsBlank() || (p.IsContextCmd() && !explicitCtx) {
+		return p.Reset(podCmd, "")
+	}
+	return p
 }
 
 func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
@@ -313,7 +311,7 @@ func (c *Command) exec(p *cmd.Interpreter, gvr *client.GVR, comp model.Component
 	}
 	comp.SetCommand(p)
 
-	if clearStack {
+	if clearStack && !p.IsContextCmd() {
 		v := contextRX.ReplaceAllString(p.GetLine(), "")
 		c.app.Config.SetActiveView(v)
 	}

@@ -513,7 +513,7 @@ func (a *App) BailOut(exitCode int) {
 func (a *App) Run() error {
 	a.Resume()
 
-	if err := a.command.defaultCmd(true); err != nil {
+	if err := a.command.defaultCmd(); err != nil {
 		return err
 	}
 	a.SetRunning(true)

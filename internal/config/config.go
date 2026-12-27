@@ -193,6 +193,11 @@ func (c *Config) SetActiveNamespace(ns string) error {
 	return ct.Namespace.SetActive(ns, c.settings)
 }
 
+// HasManualCommand reports whether a one-shot CLI -c/--command override is pending.
+func (c *Config) HasManualCommand() bool {
+	return c.K9s.manualCommand != nil && *c.K9s.manualCommand != ""
+}
+
 // ActiveView returns the active view in the current context.
 func (c *Config) ActiveView() string {
 	ct, err := c.K9s.ActiveContext()
