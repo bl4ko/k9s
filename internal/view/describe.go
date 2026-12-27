@@ -14,7 +14,6 @@ import (
 
 type describePalette struct {
 	section string
-	key     string
 	subKey  string
 	colon   string
 	val     string
@@ -31,7 +30,6 @@ func newDescribePalette(s *config.Styles) describePalette {
 	st := s.Frame().Status
 	return describePalette{
 		section: "[" + s.Frame().Title.FgColor.String() + "::b]",
-		key:     "[" + y.KeyColor.String() + "::b]",
 		subKey:  "[" + y.KeyColor.String() + "::-]",
 		colon:   "[" + y.ColonColor.String() + "::-]",
 		val:     "[" + y.ValueColor.String() + "::-]",
@@ -120,15 +118,15 @@ func writeDescribeLine(out *strings.Builder, line string, nextIndented, nextIsDa
 			isTopSection := leadEnd == 0 && (nextIndented || allYAMLWhitespace(after) || isCountSummary(after) || strings.TrimSpace(after) == "<none>" || isMajorDescribeSection(key))
 			var secID string
 			out.WriteString(line[:leadEnd])
-			keyStyle := pal.key
-			if isTopSection {
+			keyStyle := pal.subKey
+			if leadEnd == 0 {
 				keyStyle = pal.section
-				if !hasRegion {
-					secID = "section_" + strconv.Itoa(secIdx)
-					out.WriteString(`["` + secID + `"]`)
-				}
 			}
-			writeSeg(trimmed[:colonRel], keyStyle)
+			if isTopSection && !hasRegion {
+				secID = "section_" + strconv.Itoa(secIdx)
+				out.WriteString(`["` + secID + `"]`)
+			}
+			writeSeg(key, keyStyle)
 			if secID != "" {
 				out.WriteString(`[""]`)
 			}
