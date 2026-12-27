@@ -71,7 +71,8 @@ func (l *Log) Init(ctx context.Context) (err error) {
 	}
 	l.model.Configure(l.app.Config.K9s.Logger)
 
-	l.SetBorder(true)
+	l.SetBorder(false)
+	l.SetDrawFunc(l.drawFrame)
 	l.SetDirection(tview.FlexRow)
 
 	l.indicator = NewLogIndicator(l.app.Config, l.app.Styles, l.isContainerLogView())
@@ -85,7 +86,6 @@ func (l *Log) Init(ctx context.Context) (err error) {
 	if e := l.logs.Init(ctx); e != nil {
 		return e
 	}
-	l.logs.SetBorderPadding(0, 0, 1, 1)
 	l.logs.SetText("[orange::d]" + logMessage)
 	l.logs.SetWrap(l.app.Config.K9s.Logger.TextWrap)
 	l.logs.SetMaxLines(l.app.Config.K9s.Logger.BufferSize)
@@ -183,6 +183,7 @@ func (l *Log) BufferActive(state bool, k model.BufferKind) {
 // StylesChanged reports skin changes.
 func (l *Log) StylesChanged(s *config.Styles) {
 	l.SetBackgroundColor(s.Views().Log.BgColor.Color())
+	l.SetBorderColor(s.Frame().Border.FgColor.Color())
 	l.logs.SetTextColor(s.Views().Log.FgColor.Color())
 	l.logs.SetBackgroundColor(s.Views().Log.BgColor.Color())
 }
@@ -420,8 +421,11 @@ func (l *Log) clearCmd(*tcell.EventKey) *tcell.EventKey {
 }
 
 func (l *Log) markCmd(*tcell.EventKey) *tcell.EventKey {
-	_, _, w, _ := l.GetRect()
-	_, _ = fmt.Fprintf(l.ansiWriter, "[%s:-:b]%s[-:-:-]\n", l.app.Styles.Views().Log.FgColor.String(), strings.Repeat("-", w-4))
+	_, _, w, _ := l.logs.GetInnerRect()
+	if w <= 0 {
+		return nil
+	}
+	_, _ = fmt.Fprintf(l.ansiWriter, "[%s:-:b]%s[-:-:-]\n", l.app.Styles.Views().Log.FgColor.String(), strings.Repeat("-", w))
 	l.follow = true
 
 	return nil
@@ -489,12 +493,43 @@ func (l *Log) toggleFullScreenCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 func (l *Log) toggleFullScreen() {
 	l.SetFullScreen(l.indicator.FullScreen())
-	l.SetBorder(!l.indicator.FullScreen())
-	if l.indicator.FullScreen() {
-		l.logs.SetBorderPadding(0, 0, 0, 0)
-	} else {
-		l.logs.SetBorderPadding(0, 0, 1, 1)
+}
+
+func (l *Log) drawFrame(screen tcell.Screen, x, y, width, height int) (int, int, int, int) {
+	if l.indicator.FullScreen() || width <= 0 || height < 2 {
+		return x, y, width, height
 	}
+
+	horizontal := tview.Borders.Horizontal
+	if l.HasFocus() {
+		horizontal = tview.Borders.HorizontalFocus
+	}
+	borderStyle := tcell.StyleDefault.
+		Foreground(l.GetBorderColor()).
+		Background(l.GetBackgroundColor()).
+		Attributes(l.GetBorderAttributes())
+
+	for col := x; col < x+width; col++ {
+		screen.SetContent(col, y, horizontal, nil, borderStyle)
+		if height >= 3 {
+			screen.SetContent(col, y+height-1, horizontal, nil, borderStyle)
+		}
+	}
+
+	if title := l.GetTitle(); title != "" && width >= 4 {
+		printed, _ := tview.Print(screen, title, x+1, y, width-2, tview.AlignCenter, l.app.Styles.FgColor())
+		if len(title)-printed > 0 && printed > 0 {
+			xEllipsis := x + width - 2
+			_, _, style, _ := screen.GetContent(xEllipsis, y)
+			fg, _, _ := style.Decompose()
+			tview.Print(screen, string(tview.SemigraphicsHorizontalEllipsis), xEllipsis, y, 1, tview.AlignLeft, fg)
+		}
+	}
+
+	if height < 3 {
+		return x, y + 1, width, height - 1
+	}
+	return x, y + 1, width, height - 2
 }
 
 func (l *Log) isContainerLogView() bool {

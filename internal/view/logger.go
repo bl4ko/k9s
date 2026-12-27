@@ -42,7 +42,6 @@ func (l *Logger) Init(_ context.Context) error {
 	l.SetDynamicColors(true)
 	l.SetTitleColor(tcell.ColorAqua)
 	l.SetInputCapture(l.keyboard)
-	l.SetBorderPadding(0, 0, 1, 1)
 
 	l.app.Styles.AddListener(l)
 	l.StylesChanged(l.app.Styles)
