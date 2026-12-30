@@ -35,20 +35,21 @@ var defaultGPUVendors = gpuVendors{
 
 // K9s tracks K9s configuration options.
 type K9s struct {
-	LiveViewAutoRefresh bool       `json:"liveViewAutoRefresh" yaml:"liveViewAutoRefresh"`
-	GPUVendors          gpuVendors `json:"gpuVendors" yaml:"gpuVendors"`
-	RefreshRate         float32    `json:"refreshRate" yaml:"refreshRate"`
-	APIServerTimeout    string     `json:"apiServerTimeout" yaml:"apiServerTimeout"`
-	MaxConnRetry        int32      `json:"maxConnRetry" yaml:"maxConnRetry"`
-	ReadOnly            bool       `json:"readOnly" yaml:"readOnly"`
-	NoExitOnCtrlC       bool       `json:"noExitOnCtrlC" yaml:"noExitOnCtrlC"`
-	PortForwardAddress  string     `json:"portForwardAddress" yaml:"portForwardAddress"`
-	UI                  UI         `json:"ui" yaml:"ui"`
-	DisablePodCounting  bool       `json:"disablePodCounting" yaml:"disablePodCounting"`
-	ShellPod            *ShellPod  `json:"shellPod" yaml:"shellPod"`
-	Logger              Logger     `json:"logger" yaml:"logger"`
-	Thresholds          Threshold  `json:"thresholds" yaml:"thresholds"`
-	DefaultView         string     `json:"defaultView" yaml:"defaultView"`
+	LiveViewAutoRefresh bool              `json:"liveViewAutoRefresh" yaml:"liveViewAutoRefresh"`
+	GPUVendors          gpuVendors        `json:"gpuVendors" yaml:"gpuVendors"`
+	RefreshRate         float32           `json:"refreshRate" yaml:"refreshRate"`
+	APIServerTimeout    string            `json:"apiServerTimeout" yaml:"apiServerTimeout"`
+	MaxConnRetry        int32             `json:"maxConnRetry" yaml:"maxConnRetry"`
+	ReadOnly            bool              `json:"readOnly" yaml:"readOnly"`
+	NoExitOnCtrlC       bool              `json:"noExitOnCtrlC" yaml:"noExitOnCtrlC"`
+	PortForwardAddress  string            `json:"portForwardAddress" yaml:"portForwardAddress"`
+	UI                  UI                `json:"ui" yaml:"ui"`
+	DisablePodCounting  bool              `json:"disablePodCounting" yaml:"disablePodCounting"`
+	ShellPod            *ShellPod         `json:"shellPod" yaml:"shellPod"`
+	Logger              Logger            `json:"logger" yaml:"logger"`
+	Thresholds          Threshold         `json:"thresholds" yaml:"thresholds"`
+	DefaultView         string            `json:"defaultView" yaml:"defaultView"`
+	ArgoCDContexts      map[string]string `json:"argocdContexts,omitempty" yaml:"argocdContexts,omitempty"`
 	manualRefreshRate   float32
 	manualReadOnly      *bool
 	manualCommand       *string
@@ -144,6 +145,14 @@ func (k *K9s) Merge(k1 *K9s) {
 	k.DisablePodCounting = k1.DisablePodCounting
 	k.ShellPod = k1.ShellPod
 	k.Logger = k1.Logger
+	if len(k1.ArgoCDContexts) > 0 {
+		if k.ArgoCDContexts == nil {
+			k.ArgoCDContexts = make(map[string]string, len(k1.ArgoCDContexts))
+		}
+		for ctxName, argoCtx := range k1.ArgoCDContexts {
+			k.ArgoCDContexts[ctxName] = argoCtx
+		}
+	}
 	if k1.Thresholds != nil {
 		k.Thresholds = k1.Thresholds
 	}

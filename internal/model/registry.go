@@ -4,11 +4,28 @@
 package model
 
 import (
+	"sync"
+
 	"github.com/bl4ko/k9s/internal/client"
 	"github.com/bl4ko/k9s/internal/dao"
 	"github.com/bl4ko/k9s/internal/render"
 	"github.com/bl4ko/k9s/internal/render/helm"
 )
+
+var registryMu sync.RWMutex
+
+func RegisterResource(gvr *client.GVR, meta ResourceMeta) {
+	registryMu.Lock()
+	Registry[gvr] = meta
+	registryMu.Unlock()
+}
+
+func LookupResource(gvr *client.GVR) (ResourceMeta, bool) {
+	registryMu.RLock()
+	meta, ok := Registry[gvr]
+	registryMu.RUnlock()
+	return meta, ok
+}
 
 // Registry tracks resources metadata.
 var Registry = map[*client.GVR]ResourceMeta{

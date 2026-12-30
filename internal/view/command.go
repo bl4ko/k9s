@@ -52,6 +52,7 @@ func (c *Command) AliasesFor(gvr *client.GVR) sets.Set[string] {
 
 // Init initializes the command.
 func (c *Command) Init(path string) error {
+	customViewers = loadCustomViewers()
 	if c.app.factory != nil {
 		c.alias = dao.NewAlias(c.app.factory)
 		if _, err := c.alias.Ensure(path); err != nil {
@@ -59,7 +60,6 @@ func (c *Command) Init(path string) error {
 			return err
 		}
 	}
-	customViewers = loadCustomViewers()
 
 	return nil
 }
@@ -166,14 +166,19 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 	}
 
 	ns := c.app.Config.ActiveNamespace()
-	if cns, ok := p.NSArg(); ok {
+	cns, explicitNS := p.NSArg()
+	if explicitNS {
 		ns = cns
 	}
 	if ok, err := dao.MetaAccess.IsNamespaced(gvr); ok && err == nil {
-		if err := c.app.switchNS(ns); err != nil {
-			return err
+		if v != nil && v.defaultAllNS && !explicitNS {
+			p.SwitchNS(client.NamespaceAll)
+		} else {
+			if err := c.app.switchNS(ns); err != nil {
+				return err
+			}
+			p.SwitchNS(ns)
 		}
-		p.SwitchNS(ns)
 	} else {
 		p.ClearNS()
 	}

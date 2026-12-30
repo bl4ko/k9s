@@ -28,6 +28,10 @@
         "skipLatestRevCheck": { "type": "boolean" },
         "disablePodCounting": { "type": "boolean" },
         "defaultView": { "type": "string" },
+        "argocdContexts": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
         "portForwardAddress": { "type": "string" },
         "ui": {
           "type": "object",

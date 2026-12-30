@@ -40,6 +40,10 @@ func (n *NonResource) gvrStr() string {
 	return n.gvr.String()
 }
 
+func (n *NonResource) GetFactory() Factory {
+	return n.getFactory()
+}
+
 func (n *NonResource) getFactory() Factory {
 	n.mx.RLock()
 	defer n.mx.RUnlock()

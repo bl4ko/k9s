@@ -43,6 +43,7 @@ type Table struct {
 	manualSort     bool
 	Path           string
 	Extras         string
+	titleSuffix    string
 	actions        *KeyActions
 	cmdBuff        *model.FishBuff
 	styles         *config.Styles
@@ -709,6 +710,19 @@ func (t *Table) UpdateTitle() {
 	t.SetTitle(t.styleTitle())
 }
 
+func (t *Table) SetTitleSuffix(s string) {
+	t.mx.Lock()
+	t.titleSuffix = s
+	t.mx.Unlock()
+}
+
+func (t *Table) getTitleSuffix() string {
+	t.mx.RLock()
+	s := t.titleSuffix
+	t.mx.RUnlock()
+	return s
+}
+
 func (t *Table) styleTitle() string {
 	rc := int64(t.GetRowCount())
 	if rc > 0 {
@@ -737,14 +751,19 @@ func (t *Table) styleTitle() string {
 		resource = t.gvr.String()
 	}
 
+	count := render.AsThousands(rc)
+	if suffix := t.getTitleSuffix(); suffix != "" {
+		count += suffix
+	}
+
 	var (
 		title  string
 		styles = t.styles.Frame()
 	)
 	if ns == client.ClusterScope {
-		title = SkinTitle(fmt.Sprintf(TitleFmt, resource, render.AsThousands(rc)), &styles)
+		title = SkinTitle(fmt.Sprintf(TitleFmt, resource, count), &styles)
 	} else {
-		title = SkinTitle(fmt.Sprintf(NSTitleFmt, resource, ns, render.AsThousands(rc)), &styles)
+		title = SkinTitle(fmt.Sprintf(NSTitleFmt, resource, ns, count), &styles)
 	}
 
 	buff := t.cmdBuff.GetText()

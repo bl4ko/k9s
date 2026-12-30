@@ -40,6 +40,20 @@ func (c *Config) IsReadOnly() bool {
 	return c.K9s.IsReadOnly()
 }
 
+func (c *Config) ArgoCDContext() string {
+	if c == nil || c.K9s == nil {
+		return ""
+	}
+	if ct, err := c.K9s.ActiveContext(); err == nil && ct != nil && ct.ArgoCDContext != "" {
+		return ct.ArgoCDContext
+	}
+	name := c.K9s.ActiveContextName()
+	if name == "" {
+		return ""
+	}
+	return c.K9s.ArgoCDContexts[name]
+}
+
 // ActiveClusterName returns the corresponding cluster name.
 func (c *Config) ActiveClusterName(contextName string) (string, error) {
 	ct, err := c.settings.GetContext(contextName)

@@ -5,10 +5,11 @@ package view
 
 import (
 	"github.com/bl4ko/k9s/internal/client"
+	"github.com/bl4ko/k9s/internal/ext/argocd"
 )
 
 func loadCustomViewers() MetaViewers {
-	m := make(MetaViewers, 30)
+	m := make(MetaViewers, 36)
 	coreViewers(m)
 	miscViewers(m)
 	appsViewers(m)
@@ -16,8 +17,18 @@ func loadCustomViewers() MetaViewers {
 	batchViewers(m)
 	crdViewers(m)
 	helmViewers(m)
+	extViewers(m)
 
 	return m
+}
+
+func extViewers(vv MetaViewers) {
+	argocd.Register()
+	vv[argocd.AppGVR] = MetaViewer{viewerFn: NewArgoApplication, defaultAllNS: true}
+	vv[argocd.AppSetGVR] = MetaViewer{viewerFn: NewArgoApplicationSet, defaultAllNS: true}
+	vv[argocd.AppProjGVR] = MetaViewer{viewerFn: NewArgoAppProject, defaultAllNS: true}
+	vv[argocd.ResourcesGVR] = MetaViewer{viewerFn: NewArgoManagedResources}
+	vv[argocd.HistoryGVR] = MetaViewer{viewerFn: NewArgoSyncHistory}
 }
 
 func helmViewers(vv MetaViewers) {

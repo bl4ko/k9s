@@ -66,16 +66,32 @@ func (m *ModalForm) Draw(screen tcell.Screen) {
 	screenWidth, screenHeight := screen.Size()
 	width := max(screenWidth/3, buttonsWidth)
 
+	itemsHeight := 0
+	for i := range m.form.GetFormItemCount() {
+		item := m.form.GetFormItem(i)
+		h := max(item.GetFieldHeight(), 1)
+		itemsHeight += h
+		if h > 1 && width < screenWidth*3/5 {
+			width = screenWidth * 3 / 5
+		}
+	}
+	if maxW := screenWidth - 6; maxW > 20 && width > maxW {
+		width = maxW
+	}
+
 	m.frame.Clear()
 	lines := tview.WordWrap(m.text, width)
 	for _, line := range lines {
 		m.frame.AddText(line, true, tview.AlignCenter, m.textColor)
 	}
 
-	height := len(lines) + m.form.GetFormItemCount() + m.form.GetButtonCount() + 5
+	height := len(lines) + itemsHeight + 6
+	if maxH := screenHeight - 4; maxH > 10 && height > maxH {
+		height = maxH
+	}
 	width += 4
-	x := (screenWidth - width) / 2
-	y := (screenHeight - height) / 2
+	x := max((screenWidth-width)/2, 0)
+	y := max((screenHeight-height)/2, 0)
 	m.SetRect(x, y, width, height)
 
 	m.frame.SetRect(x, y, width, height)

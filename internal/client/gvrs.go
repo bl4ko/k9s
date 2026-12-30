@@ -1,6 +1,10 @@
 package client
 
-import "k8s.io/apimachinery/pkg/util/sets"
+import (
+	"sync"
+
+	"k8s.io/apimachinery/pkg/util/sets"
+)
 
 var (
 	// Apps...
@@ -74,19 +78,38 @@ var (
 	RobGVR  = NewGVR("rbac.authorization.k8s.io/v1/rolebindings")
 )
 
-var reservedGVRs = sets.New(
-	WkGVR,
-	CoGVR,
-	CtGVR,
-	RefGVR,
-	PfGVR,
-	AliGVR,
-	HlpGVR,
-	QGVR,
-	HmGVR,
-	HmhGVR,
-	RbacGVR,
-	PolGVR,
-	UsrGVR,
-	GrpGVR,
+var (
+	reservedGVRsMu sync.RWMutex
+	reservedGVRs   = sets.New(
+		WkGVR,
+		CoGVR,
+		CtGVR,
+		RefGVR,
+		PfGVR,
+		AliGVR,
+		HlpGVR,
+		QGVR,
+		HmGVR,
+		HmhGVR,
+		RbacGVR,
+		PolGVR,
+		UsrGVR,
+		GrpGVR,
+	)
 )
+
+func RegisterReservedGVR(gvr *GVR) {
+	if gvr == nil {
+		return
+	}
+	reservedGVRsMu.Lock()
+	reservedGVRs.Insert(gvr)
+	reservedGVRsMu.Unlock()
+}
+
+func isReservedGVR(gvr *GVR) bool {
+	reservedGVRsMu.RLock()
+	ok := reservedGVRs.Has(gvr)
+	reservedGVRsMu.RUnlock()
+	return ok
+}

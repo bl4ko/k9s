@@ -41,8 +41,12 @@ type Accessors map[*client.GVR]Accessor
 // Otherwise it returns a generic accessor.
 // Customize here for non resource types or types with metrics or logs.
 func AccessorFor(f Factory, gvr *client.GVR) (Accessor, error) {
-	r, ok := accessors[gvr]
-	if !ok {
+	var r Accessor
+	if ext, ok := extAccessorFor(gvr); ok {
+		r = ext
+	} else if reg, ok := accessors[gvr]; ok {
+		r = reg
+	} else {
 		r = new(Scaler)
 		slog.Debug("No DAO registry entry. Using generics!", slogs.GVR, gvr)
 	}

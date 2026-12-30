@@ -119,5 +119,7 @@ func (a *Alias) load(path string) error {
 		a.Define(gvr, meta.Name+"."+meta.Group)
 	}
 
+	loadExtensionAliases(a)
+
 	return nil
 }

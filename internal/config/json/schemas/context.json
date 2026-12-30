@@ -11,6 +11,7 @@
         "readOnly": {"type": "boolean"},
         "skin": { "type": "string" },
         "logo": { "type": "string" },
+        "argocdContext": { "type": "string" },
         "proxy": {
           "oneOf": [
             { "type": "null" },

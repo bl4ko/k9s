@@ -144,7 +144,7 @@ func IsCRD(r *metav1.APIResource) bool {
 // IsK8sMeta checks for non resource meta.
 func IsK8sMeta(m *metav1.APIResource) bool {
 	return !slices.ContainsFunc(m.Categories, func(category string) bool {
-		return category == k9sCat || category == helmCat
+		return category == k9sCat || category == helmCat || category == extCat
 	})
 }
 
@@ -172,6 +172,7 @@ func (m *Meta) LoadResources(f Factory) error {
 	// We've actually loaded all the CRDs in loadPreferred, and we're now adding
 	// some additional CRD properties on top of that.
 	loadCRDs(f, m.resMetas)
+	loadExtensions(m.resMetas)
 
 	return nil
 }

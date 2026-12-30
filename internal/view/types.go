@@ -134,8 +134,9 @@ type ViewerFunc func(*client.GVR) ResourceViewer
 
 // MetaViewer represents a registered meta viewer.
 type MetaViewer struct {
-	viewerFn ViewerFunc
-	enterFn  EnterFunc
+	viewerFn     ViewerFunc
+	enterFn      EnterFunc
+	defaultAllNS bool
 }
 
 // MetaViewers represents a collection of meta viewers.
