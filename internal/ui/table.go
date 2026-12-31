@@ -266,6 +266,39 @@ func (t *Table) SortSelectedColumn() {
 	t.Refresh()
 }
 
+func (t *Table) VisibleColumns() []string {
+	data := t.GetFilteredData()
+	if data == nil || data.HeaderCount() == 0 {
+		return nil
+	}
+	header := data.Header()
+	cols := make([]string, 0, len(header))
+	for _, h := range header {
+		if t.shouldExcludeColumn(h) {
+			continue
+		}
+		cols = append(cols, h.Name)
+	}
+	return cols
+}
+
+func (t *Table) CurrentSort() model1.SortColumn {
+	return t.getSortCol()
+}
+
+func (t *Table) SortByColumn(colName string) (string, bool) {
+	sc := t.getSortCol()
+	asc := true
+	if sc.Name == colName {
+		asc = !sc.ASC
+	}
+	t.SetSortCol(colName, asc)
+	t.setMSort(true)
+	t.initSelectedColumn()
+	t.Refresh()
+	return colName, asc
+}
+
 // SetViewSetting sets custom view config is present.
 func (t *Table) SetViewSetting(vs *config.ViewSetting) bool {
 	t.mx.Lock()
@@ -723,6 +756,16 @@ func (t *Table) getTitleSuffix() string {
 	return s
 }
 
+func (t *Table) IsLabelFilter(q string) bool {
+	if !internal.IsLabelSelector(q) {
+		return false
+	}
+	if data := t.GetModel().Peek(); data != nil && data.IsColumnFilter(q) {
+		return false
+	}
+	return true
+}
+
 func (t *Table) styleTitle() string {
 	rc := int64(t.GetRowCount())
 	if rc > 0 {
@@ -767,7 +810,7 @@ func (t *Table) styleTitle() string {
 	}
 
 	buff := t.cmdBuff.GetText()
-	if internal.IsLabelSelector(buff) {
+	if t.IsLabelFilter(buff) {
 		if sel, err := ExtractLabelSelector(buff); err == nil {
 			buff = render.Truncate(sel.String(), maxTruncate)
 		}

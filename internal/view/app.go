@@ -637,6 +637,12 @@ func (a *App) helpCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return evt
 	}
 
+	if evt != nil {
+		showShortcutsPopup(a)
+		a.Prompt().Deactivate()
+		return nil
+	}
+
 	top := a.Content.Top()
 	if top != nil && top.Name() == "help" {
 		a.Content.Pop()

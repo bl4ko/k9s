@@ -79,6 +79,44 @@ func TestArgoApplicationDecorateData(t *testing.T) {
 	assert.Equal(t, 1, data.RowCount())
 }
 
+func TestColorizeNormalDiff(t *testing.T) {
+	styles := config.NewStyles()
+	lines := []string{
+		"===== /Service cybernoc-dev/gateway-sag-service ======",
+		"1,131d0",
+		"< apiVersion: v1",
+		"---",
+		"> apiVersion: v2",
+	}
+
+	formatted, sections := colorizeUnifiedDiff(styles, lines, nil)
+	require.Equal(t, []string{"sec_0"}, sections)
+	st := styles.Frame().Status
+	assert.Contains(t, formatted, "["+st.ErrorColor.String()+"::-]< apiVersion: v1")
+	assert.Contains(t, formatted, "["+st.AddColor.String()+"::-]> apiVersion: v2")
+	assert.Contains(t, formatted, "["+styles.Frame().Title.FgColor.String()+"::b]1,131d0")
+}
+
+func TestFormatShortcutsPopup(t *testing.T) {
+	styles := config.NewStyles()
+	entries := []shortcutEntry{
+		{key: "enter", desc: "Managed Resources"},
+		{key: "s", desc: "Sync"},
+		{key: "r", desc: "Refresh"},
+		{key: "shift-d", desc: "Diff"},
+		{key: "p", desc: "Parameters"},
+		{key: "h", desc: "History"},
+	}
+
+	content, lines, width := formatShortcutsContent(styles, "Application", entries, true)
+	assert.Greater(t, lines, 8)
+	assert.Greater(t, width, 30)
+	assert.Contains(t, content, "APPLICATION ACTIONS")
+	assert.Contains(t, content, "SORT & FILTER")
+	assert.Contains(t, content, "Managed Resources")
+	assert.Contains(t, content, "Sort Column Picker")
+}
+
 func TestConfigArgoCDContextResolution(t *testing.T) {
 	cfg := config.NewConfig(nil)
 	cfg.K9s.ArgoCDContexts = map[string]string{

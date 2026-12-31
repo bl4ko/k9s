@@ -147,7 +147,7 @@ func (t *TableData) Filter(f FilterOpts) *TableData {
 	if f.Toast {
 		td.rowEvents = t.filterToast()
 	}
-	if f.Filter == "" || internal.IsLabelSelector(f.Filter) {
+	if f.Filter == "" || (internal.IsLabelSelector(f.Filter) && !t.IsColumnFilter(f.Filter)) {
 		return td
 	}
 	if f, ok := internal.IsFuzzySelector(f.Filter); ok {
@@ -190,49 +190,173 @@ func compileFilterRX(q string) (*regexp.Regexp, error) {
 	return rx, nil
 }
 
+type filterClause struct {
+	colIdx  int
+	negate  bool
+	pattern *regexp.Regexp
+}
+
 func (t *TableData) rxFilter(q string, inverse bool) (*RowEvents, error) {
-	if strings.Contains(q, " ") {
+	tokens := strings.Fields(q)
+	if len(tokens) == 0 {
 		return t.rowEvents, nil
 	}
 
-	if inverse {
-		q = q[1:]
+	// Preserve single-token full-row regex behavior (and `!rx` inverse) while also
+	// supporting `col=val`, `col!=val`, `col:val`, `col!:val`, and multi-clause AND.
+	clauses := make([]filterClause, 0, len(tokens))
+	for i, tok := range tokens {
+		c, ok, err := t.parseFilterClause(tok, i == 0 && len(tokens) == 1 && inverse)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			clauses = append(clauses, c)
+		}
 	}
-	rx, err := compileFilterRX(q)
-	if err != nil {
-		return nil, err
+	if len(clauses) == 0 {
+		return t.rowEvents, nil
 	}
 
 	nsed := client.IsNamespaced(t.namespace)
-	cols := make([]int, 0, len(t.header))
+	allCols := make([]int, 0, len(t.header))
 	for i, c := range t.header {
 		if c.Name == "AGE" || c.Hide || (nsed && c.Name == "NAMESPACE") {
 			continue
 		}
-		cols = append(cols, i)
+		allCols = append(allCols, i)
 	}
+
 	rr := NewRowEvents(t.RowCount() / 2)
 	buf := make([]byte, 0, 256)
 	t.rowEvents.Range(func(_ int, re RowEvent) bool {
-		buf = buf[:0]
-		for j, idx := range cols {
-			if idx >= len(re.Row.Fields) {
-				break
+		rowBuilt := false
+		for _, cl := range clauses {
+			var matched bool
+			if cl.colIdx >= 0 {
+				if cl.colIdx < len(re.Row.Fields) {
+					matched = cl.pattern.MatchString(re.Row.Fields[cl.colIdx])
+				}
+			} else {
+				if !rowBuilt {
+					buf = buf[:0]
+					for j, idx := range allCols {
+						if idx >= len(re.Row.Fields) {
+							break
+						}
+						if j > 0 {
+							buf = append(buf, ' ')
+						}
+						buf = append(buf, re.Row.Fields[idx]...)
+					}
+					rowBuilt = true
+				}
+				matched = cl.pattern.Match(buf)
 			}
-			if j > 0 {
-				buf = append(buf, ' ')
+			if cl.negate {
+				matched = !matched
 			}
-			buf = append(buf, re.Row.Fields[idx]...)
+			if !matched {
+				return true
+			}
 		}
-		match := rx.Match(buf)
-		if (inverse && !match) || (!inverse && match) {
-			rr.Add(&re)
-		}
-
+		rr.Add(&re)
 		return true
 	})
 
 	return rr, nil
+}
+
+func (t *TableData) parseFilterClause(tok string, topInverse bool) (filterClause, bool, error) {
+	if colName, val, negate, isCol := splitColumnFilter(tok); isCol {
+		if idx, ok := t.resolveFilterColumn(colName); ok {
+			if val == "" {
+				return filterClause{}, false, nil
+			}
+			rx, err := compileFilterRX(val)
+			if err != nil {
+				rx, err = compileFilterRX(regexp.QuoteMeta(val))
+				if err != nil {
+					return filterClause{}, false, err
+				}
+			}
+			return filterClause{colIdx: idx, negate: negate, pattern: rx}, true, nil
+		}
+	}
+
+	neg := topInverse
+	raw := tok
+	if strings.HasPrefix(raw, "!") {
+		neg = true
+		raw = raw[1:]
+	}
+	if raw == "" {
+		return filterClause{}, false, nil
+	}
+	rx, err := compileFilterRX(raw)
+	if err != nil {
+		return filterClause{}, false, err
+	}
+	return filterClause{colIdx: -1, negate: neg, pattern: rx}, true, nil
+}
+
+func (t *TableData) IsColumnFilter(q string) bool {
+	q = strings.TrimSpace(q)
+	if q == "" || strings.HasPrefix(q, "-l ") || strings.HasPrefix(q, "-f ") {
+		return false
+	}
+	for _, tok := range strings.Fields(q) {
+		if colName, _, _, isCol := splitColumnFilter(tok); isCol {
+			if _, ok := t.resolveFilterColumn(colName); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func splitColumnFilter(tok string) (col, val string, negate, ok bool) {
+	for _, sep := range []struct {
+		s   string
+		neg bool
+	}{
+		{"!=", true},
+		{"!:", true},
+		{"=", false},
+		{":", false},
+	} {
+		if k, v, found := strings.Cut(tok, sep.s); found && k != "" {
+			return k, v, sep.neg, true
+		}
+	}
+	return "", "", false, false
+}
+
+func (t *TableData) resolveFilterColumn(query string) (int, bool) {
+	q := strings.ToUpper(strings.TrimSpace(query))
+	if q == "" {
+		return -1, false
+	}
+	if q == "NS" {
+		q = "NAMESPACE"
+	}
+	prefixIdx := -1
+	for i, c := range t.header {
+		if c.Hide {
+			continue
+		}
+		name := strings.ToUpper(c.Name)
+		if name == q {
+			return i, true
+		}
+		if prefixIdx < 0 && strings.HasPrefix(name, q) {
+			prefixIdx = i
+		}
+	}
+	if prefixIdx >= 0 {
+		return prefixIdx, true
+	}
+	return -1, false
 }
 
 func (t *TableData) fuzzyFilter(q string) *RowEvents {

@@ -129,22 +129,106 @@ func (b *Browser) InCmdMode() bool {
 func (b *Browser) suggestFilter() model.SuggestionFunc {
 	return func(s string) (entries sort.StringSlice) {
 		if s == "" {
-			if b.App().filterHistory.Empty() {
-				return
+			if !b.App().filterHistory.Empty() {
+				entries = append(entries, b.App().filterHistory.List()...)
 			}
-			return b.App().filterHistory.List()
+			return
+		}
+
+		seen := make(map[string]bool)
+		add := func(suffix string) {
+			if suffix != "" && !seen[suffix] {
+				seen[suffix] = true
+				entries = append(entries, suffix)
+			}
 		}
 
 		for _, h := range b.App().filterHistory.List() {
-			if s == h {
-				continue
+			if s != h && strings.HasPrefix(h, s) {
+				add(strings.TrimPrefix(h, s))
 			}
-			if strings.HasPrefix(h, s) {
-				entries = append(entries, strings.Replace(h, s, "", 1))
+		}
+
+		// Suggest column names (`col=`) and distinct values (`col=val`) for the active token.
+		lastTok := s
+		if idx := strings.LastIndexByte(s, ' '); idx >= 0 {
+			lastTok = s[idx+1:]
+		}
+		if lastTok == "" || strings.HasPrefix(lastTok, "-") {
+			return
+		}
+		data := b.GetModel().Peek()
+		if data == nil || data.HeaderCount() == 0 {
+			return
+		}
+
+		if col, val, ok := splitSuggestCol(lastTok); ok {
+			colIdx := matchHeaderPrefix(data.Header(), col)
+			if colIdx < 0 {
+				return
+			}
+			lowVal := strings.ToLower(val)
+			vals := sets.New[string]()
+			data.RowsRange(func(_ int, re model1.RowEvent) bool {
+				if colIdx < len(re.Row.Fields) {
+					v := strings.TrimSpace(re.Row.Fields[colIdx])
+					if v != "" && v != client.NA && strings.HasPrefix(strings.ToLower(v), lowVal) && !strings.EqualFold(v, val) {
+						vals.Insert(v)
+					}
+				}
+				return true
+			})
+			sortedVals := vals.UnsortedList()
+			sort.Strings(sortedVals)
+			for _, v := range sortedVals {
+				if len(v) > len(val) {
+					add(v[len(val):])
+				}
+			}
+			return
+		}
+
+		lowTok := strings.ToLower(lastTok)
+		for _, col := range b.GetTable().VisibleColumns() {
+			lowCol := strings.ToLower(col)
+			if strings.HasPrefix(lowCol, lowTok) && lowCol != lowTok {
+				add(lowCol[len(lowTok):] + "=")
+			} else if lowCol == lowTok {
+				add("=")
 			}
 		}
 		return
 	}
+}
+
+func splitSuggestCol(tok string) (col, val string, ok bool) {
+	for _, s := range []string{"!=", "!:", "=", ":"} {
+		if k, v, found := strings.Cut(tok, s); found && k != "" {
+			return k, v, true
+		}
+	}
+	return "", "", false
+}
+
+func matchHeaderPrefix(h model1.Header, query string) int {
+	q := strings.ToUpper(strings.TrimSpace(query))
+	if q == "NS" {
+		q = "NAMESPACE"
+	}
+	prefix := -1
+	for i, c := range h {
+		if c.Hide {
+			continue
+		}
+		n := strings.ToUpper(c.Name)
+		if n == q {
+			return i
+		}
+		if prefix < 0 && strings.HasPrefix(n, q) {
+			prefix = i
+		}
+	}
+	return prefix
 }
 
 func (b *Browser) bindKeys(aa *ui.KeyActions) {
@@ -216,7 +300,7 @@ func (*Browser) BufferChanged(_, _ string) {}
 
 // BufferCompleted indicates input was accepted.
 func (b *Browser) BufferCompleted(text, _ string) {
-	if internal.IsLabelSelector(text) {
+	if b.GetTable().IsLabelFilter(text) {
 		if sel, err := ui.ExtractLabelSelector(text); err == nil {
 			b.GetModel().SetLabelSelector(sel)
 		}
@@ -436,7 +520,7 @@ func (b *Browser) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 
 	b.CmdBuff().Reset()
-	if internal.IsLabelSelector(b.CmdBuff().GetText()) {
+	if b.GetTable().IsLabelFilter(b.CmdBuff().GetText()) {
 		b.Start()
 	}
 	b.Refresh()
@@ -450,7 +534,7 @@ func (b *Browser) filterCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 
 	b.CmdBuff().SetActive(false)
-	if internal.IsLabelSelector(b.CmdBuff().GetText()) {
+	if b.GetTable().IsLabelFilter(b.CmdBuff().GetText()) {
 		b.Start()
 		return nil
 	}
@@ -640,7 +724,7 @@ func (b *Browser) defaultContext() context.Context {
 	ctx := context.WithValue(context.Background(), internal.KeyFactory, b.app.factory)
 	ctx = context.WithValue(ctx, internal.KeyGVR, b.GVR())
 	ctx = context.WithValue(ctx, internal.KeyPath, b.Path)
-	if internal.IsLabelSelector(b.CmdBuff().GetText()) {
+	if b.GetTable().IsLabelFilter(b.CmdBuff().GetText()) {
 		if sel, err := ui.ExtractLabelSelector(b.CmdBuff().GetText()); err == nil {
 			ctx = context.WithValue(ctx, internal.KeyLabels, sel)
 		}

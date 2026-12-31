@@ -66,7 +66,7 @@ func RunDiff(ctx context.Context, opts DiffOpts) (string, error) {
 		return "", fmt.Errorf("argocd CLI not found in PATH: %w", err)
 	}
 
-	env := append(os.Environ(), "KUBECTL_EXTERNAL_DIFF=")
+	env := append(os.Environ(), "KUBECTL_EXTERNAL_DIFF=diff -u -N")
 	if opts.ArgoCDContext == "" {
 		tmpKubeConfig, cleanup, err := writeCoreKubeConfig(opts.KubeConfig, opts.KubeContext, opts.effectiveArgoNamespace())
 		if err != nil {

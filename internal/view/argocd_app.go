@@ -65,7 +65,7 @@ func (a *ArgoApplication) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		ui.KeyShiftD: ui.NewKeyAction("Diff", a.diffCmd, true),
 		ui.KeyH:      ui.NewKeyAction("History", a.historyCmd, true),
-		ui.KeyShiftO: ui.NewKeyAction("Problems Only", a.toggleProblemsCmd, true),
+		ui.KeyShiftU: ui.NewKeyAction("Problems Only", a.toggleProblemsCmd, true),
 	})
 	if !a.App().Config.IsReadOnly() {
 		aa.Bulk(ui.KeyMap{
@@ -79,6 +79,12 @@ func (a *ArgoApplication) bindKeys(aa *ui.KeyActions) {
 				Dangerous: true,
 			}),
 		})
+	}
+}
+
+func (*ArgoApplication) ExtraHints() map[string]string {
+	return map[string]string{
+		"Managed Resources": "enter",
 	}
 }
 

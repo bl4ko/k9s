@@ -221,8 +221,8 @@ func (t *Table) bindKeys() {
 		tcell.KeyCtrlW:         ui.NewKeyAction("Toggle Wide", t.toggleWideCmd, false),
 		ui.KeyShiftN:           ui.NewKeyAction("Sort Name", t.SortColCmd(nameCol, true), false),
 		ui.KeyShiftA:           ui.NewKeyAction("Sort Age", t.SortColCmd(ageCol, true), false),
-		ui.KeyShiftS:           ui.NewKeyAction("Sort Status", t.SortColCmd(statusCol, true), false),
-		ui.KeyShiftO:           ui.NewKeyAction("Sort Selected Column", t.sortSelectedColumnCmd, false),
+		ui.KeyShiftS:           ui.NewKeyAction("Sort Status", t.sortStatusOrSyncCmd, false),
+		ui.KeyShiftO:           ui.NewKeyAction("Sort Column", t.sortColumnPickerCmd, true),
 	})
 }
 
@@ -236,9 +236,24 @@ func (t *Table) toggleWideCmd(*tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-func (t *Table) sortSelectedColumnCmd(*tcell.EventKey) *tcell.EventKey {
-	t.Table.SortSelectedColumn()
+func (t *Table) sortColumnPickerCmd(*tcell.EventKey) *tcell.EventKey {
+	showSortColumnModal(t)
 	return nil
+}
+
+func (t *Table) sortStatusOrSyncCmd(evt *tcell.EventKey) *tcell.EventKey {
+	for _, candidate := range []string{statusCol, "SYNC", "HEALTH"} {
+		if _, ok := t.HeaderIndex(candidate); ok {
+			col, asc := t.Table.SortByColumn(candidate)
+			arrow := "↑"
+			if !asc {
+				arrow = "↓"
+			}
+			t.app.Flash().Infof("Sorted by %s %s", col, arrow)
+			return nil
+		}
+	}
+	return t.SortColCmd(statusCol, true)(evt)
 }
 
 func (t *Table) cpCmd(evt *tcell.EventKey) *tcell.EventKey {

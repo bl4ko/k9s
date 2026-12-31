@@ -44,6 +44,12 @@ func (s *ArgoApplicationSet) showOwnedApps(app *App, _ ui.Tabular, _ *client.GVR
 	}
 }
 
+func (*ArgoApplicationSet) ExtraHints() map[string]string {
+	return map[string]string{
+		"Owned Applications": "enter",
+	}
+}
+
 type ArgoAppProject struct {
 	ResourceViewer
 }
@@ -74,5 +80,11 @@ func (p *ArgoAppProject) showProjectApps(app *App, _ ui.Tabular, _ *client.GVR, 
 	v.GetTable().Extras = "project:" + name
 	if err := app.inject(v, false); err != nil {
 		app.Flash().Err(err)
+	}
+}
+
+func (*ArgoAppProject) ExtraHints() map[string]string {
+	return map[string]string{
+		"Project Applications": "enter",
 	}
 }

@@ -53,6 +53,12 @@ func (r *ArgoManagedResources) bindKeys(aa *ui.KeyActions) {
 	}
 }
 
+func (*ArgoManagedResources) ExtraHints() map[string]string {
+	return map[string]string{
+		"Open Live Resource": "enter",
+	}
+}
+
 func (r *ArgoManagedResources) appFQN() string {
 	ctx := r.GetTable().GetContext()
 	if ctx != nil {

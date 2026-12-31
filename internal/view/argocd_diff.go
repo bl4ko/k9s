@@ -117,6 +117,7 @@ func (v *ArgoDiff) StylesChanged(s *config.Styles) {
 func (v *ArgoDiff) bindKeys() {
 	v.actions.Bulk(ui.KeyMap{
 		tcell.KeyEscape:  ui.NewKeyAction("Back", v.resetCmd, false),
+		ui.KeyHelp:       ui.NewKeyAction("Shortcuts", v.app.helpCmd, false),
 		ui.KeySlash:      ui.NewSharedKeyAction("Filter Mode", v.activateCmd, false),
 		ui.KeyC:          ui.NewKeyAction("Copy", cpCmd(v.app.Flash(), v.text), true),
 		ui.KeyF:          ui.NewKeyAction("Toggle FullScreen", v.toggleFullScreenCmd, true),
@@ -245,6 +246,8 @@ func diffMatches(query string, lines []string) fuzzy.Matches {
 	return out
 }
 
+var normalDiffHunkRX = regexp.MustCompile(`^\d+(?:,\d+)?[acd]\d+(?:,\d+)?$`)
+
 func colorizeUnifiedDiff(styles *config.Styles, lines []string, matches fuzzy.Matches) (string, []string) {
 	if len(lines) == 0 {
 		return "", nil
@@ -253,7 +256,7 @@ func colorizeUnifiedDiff(styles *config.Styles, lines []string, matches fuzzy.Ma
 	addTag := "[" + st.AddColor.String() + "::-]"
 	delTag := "[" + st.ErrorColor.String() + "::-]"
 	hunkTag := "[" + styles.Frame().Title.FgColor.String() + "::b]"
-	headerTag := "[" + styles.Table().Header.FgColor.String() + "::b]"
+	headerTag := "[" + styles.Views().Yaml.KeyColor.String() + "::b]"
 	mutedTag := "[" + styles.Views().Yaml.ColonColor.String() + "::d]"
 	matchTag := "[" + st.HighlightColor.String() + "::b]"
 	valTag := "[" + styles.Views().Yaml.ValueColor.String() + "::-]"
@@ -302,15 +305,15 @@ func colorizeUnifiedDiff(styles *config.Styles, lines []string, matches fuzzy.Ma
 			out.WriteString(mutedTag)
 			out.WriteString(escaped)
 			out.WriteString("[-::-]")
-		case strings.HasPrefix(raw, "@@"):
+		case strings.HasPrefix(raw, "@@") || normalDiffHunkRX.MatchString(raw):
 			out.WriteString(hunkTag)
 			out.WriteString(escaped)
 			out.WriteString("[-::-]")
-		case strings.HasPrefix(raw, "+"):
+		case strings.HasPrefix(raw, "+") || strings.HasPrefix(raw, "> ") || raw == ">":
 			out.WriteString(addTag)
 			out.WriteString(escaped)
 			out.WriteString("[-::-]")
-		case strings.HasPrefix(raw, "-"):
+		case strings.HasPrefix(raw, "-") || strings.HasPrefix(raw, "< ") || raw == "<":
 			out.WriteString(delTag)
 			out.WriteString(escaped)
 			out.WriteString("[-::-]")

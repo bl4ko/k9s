@@ -38,6 +38,23 @@ func NewModalList(title string, list *tview.List) *ModalList {
 		}
 	})
 
+	m.list.SetInputCapture(func(evt *tcell.EventKey) *tcell.EventKey {
+		if evt.Key() == tcell.KeyRune {
+			switch evt.Rune() {
+			case 'j':
+				return tcell.NewEventKey(tcell.KeyDown, 0, tcell.ModNone)
+			case 'k':
+				return tcell.NewEventKey(tcell.KeyUp, 0, tcell.ModNone)
+			case 'q':
+				if m.done != nil {
+					m.done(-1, "")
+				}
+				return nil
+			}
+		}
+		return evt
+	})
+
 	m.frame = tview.NewFrame(m.list).SetBorders(0, 0, 1, 0, 0, 0)
 	m.frame.SetBorder(true).
 		SetBackgroundColor(tview.Styles.ContrastBackgroundColor).
@@ -48,25 +65,30 @@ func NewModalList(title string, list *tview.List) *ModalList {
 	return m
 }
 
-// Draw draws this primitive onto the screen.
 func (m *ModalList) Draw(screen tcell.Screen) {
-	// Calculate the width of this modal.
-	width := 0
+	width := max(tview.TaggedStringWidth(m.frame.GetTitle())+4, 24)
 	for i := range m.list.GetItemCount() {
 		main, secondary := m.list.GetItemText(i)
-		width = max(width, len(main)+len(secondary)+2)
+		w := tview.TaggedStringWidth(main) + tview.TaggedStringWidth(secondary) + 6
+		if w > width {
+			width = w
+		}
 	}
 
 	screenWidth, screenHeight := screen.Size()
+	if maxW := screenWidth - 6; maxW > 20 && width > maxW {
+		width = maxW
+	}
 
-	// Set the modal's position and size.
-	height := m.list.GetItemCount() + 4
+	height := m.list.GetItemCount() + 5
+	if maxH := screenHeight - 4; maxH > 8 && height > maxH {
+		height = maxH
+	}
 	width += 2
-	x := (screenWidth - width) / 2
-	y := (screenHeight - height) / 2
+	x := max((screenWidth-width)/2, 0)
+	y := max((screenHeight-height)/2, 0)
 	m.SetRect(x, y, width, height)
 
-	// Draw the frame.
 	m.frame.SetRect(x, y, width, height)
 	m.frame.Draw(screen)
 }

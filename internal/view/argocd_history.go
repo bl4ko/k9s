@@ -48,6 +48,12 @@ func (h *ArgoSyncHistory) bindKeys(aa *ui.KeyActions) {
 	}
 }
 
+func (*ArgoSyncHistory) ExtraHints() map[string]string {
+	return map[string]string{
+		"Rollback Revision": "enter",
+	}
+}
+
 func (h *ArgoSyncHistory) appFQN() string {
 	ctx := h.GetTable().GetContext()
 	if ctx != nil {
